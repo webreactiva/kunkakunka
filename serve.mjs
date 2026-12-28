@@ -31,6 +31,7 @@ const server = serve({
     else {
       res = await files(request, () => (/\.\w+$/.test(pathname) ? new Response("Not found", { status: 404 }) : page()));
       if (/^\/(assets|asr)\//.test(pathname) && res.ok) res.headers.set("cache-control", "public, max-age=31536000, immutable");
+      else if (pathname === "/manifest.webmanifest") res.headers.set("content-type", "application/manifest+json");
       else if (pathname === "/sw.js") res.headers.set("cache-control", "no-cache");
     }
     const out = new Response(res.body, res);

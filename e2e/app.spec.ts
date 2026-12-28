@@ -9,7 +9,7 @@ const open = async (p: Page) => {
   await expect(p).toHaveURL(/\/n\//);
 };
 const transcribe = async (p: Page) => {
-  await p.getByRole("button", { name: "Transcribe", exact: true }).click();
+  await p.getByRole("button", { name: /^(Download and transcribe|Transcribe)$/ }).click();
   await expect(words(p)).toContainText("your country", { timeout: 40_000 });
 };
 async function signIn(p: Page, email: string) {
@@ -30,7 +30,8 @@ test("opens a file, transcribes it, corrects it and exports it", async ({ page }
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await open(page);
-  await expect(page.getByText(/speech model is downloaded/)).toBeVisible();
+  await expect(page.getByText(/First, a \d+ MB download/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download and transcribe" })).toBeEnabled();
   await transcribe(page);
   await expect(page.getByText("English")).toBeVisible();
 
@@ -104,9 +105,9 @@ test("records, and cancels a transcription", async ({ page }) => {
   await expect(page.locator(".player")).toBeVisible();
   // Compressed and with its real length, which MediaRecorder does not write
   await expect(page.locator(".note .meta")).toContainText("0:05");
-  await page.getByRole("button", { name: "Transcribe", exact: true }).click();
+  await page.getByRole("button", { name: /^(Download and transcribe|Transcribe)$/ }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Transcribe", exact: true }).click();
+  await page.getByRole("button", { name: /^(Download and transcribe|Transcribe)$/ }).click();
   await expect(words(page)).toContainText("my fellow", { timeout: 40_000 });
 });
 

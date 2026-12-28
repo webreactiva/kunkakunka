@@ -1,12 +1,10 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useHotkey, useFormatForAria } from "@tanstack/react-hotkeys";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Download, MoreHorizontal, Reload, RobotFace, Search, Trash, Undo } from "pixelarticons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainText, toSrt, type Paragraph } from "../../shared/transcript.ts";
-import { downloadSize, isDownloaded } from "../engine/assets.ts";
-import { cancel, jobs, threads, transcribe, type JobState } from "../engine/jobs.ts";
+import { cancel, jobs, transcribe, type JobState } from "../engine/jobs.ts";
 import { SPEECH_LANGS, type SpeechLang } from "../engine/protocol.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
@@ -16,6 +14,7 @@ import { edit, localAudio, notes, remove, type Note } from "../lib/store.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
+import { MODEL_MB, useModel } from "./model.ts";
 import { FindBar } from "./FindBar.tsx";
 import { Player, type PlayerHandle } from "./Player.tsx";
 import { Transcript } from "./Transcript.tsx";
@@ -158,8 +157,7 @@ function Again({ n }: { n: Note }) {
 }
 
 function Ask({ n }: { n: Note }) {
-  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto");
-  const { data: have = true } = useQuery({ queryKey: ["model"], queryFn: () => isDownloaded(threads()), networkMode: "always", staleTime: 0 });
+  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), have = useModel();
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); transcribe(n.id, lang); }}>
       <label>{t.spokenLang}
@@ -168,8 +166,9 @@ function Ask({ n }: { n: Note }) {
           {SPEECH_LANGS.map((l) => <option key={l} value={l}>{t.langs[l]}</option>)}
         </select>
       </label>
-      <button className="main">{t.transcribe}</button>
-      <p className="hint">{!have && t.firstDownload(Math.round(downloadSize / 1e6))} {t.privacyLine}</p>
+      {have === false && <div className="notice"><Download /><p><strong>{t.modelTitle(MODEL_MB)}</strong> {t.modelWhy}</p></div>}
+      <button className="main" disabled={have === undefined}>{have === false ? t.downloadAndTranscribe : t.transcribe}</button>
+      <p className="hint">{t.privacyLine}</p>
     </form>
   );
 }
@@ -177,7 +176,7 @@ function Ask({ n }: { n: Note }) {
 function Progress({ id, job }: { id: string; job: JobState }) {
   const { t } = useI18n(), p = Math.round(job.done * 100);
   if (job.phase === "error") return <p className="error" role="alert">{errorText(job.error!)}</p>;
-  const text = job.phase === "queued" ? t.queued : job.phase === "download" ? t.downloading(p) : !job.asr ? t.compressing : job.phase === "starting" ? t.starting : t.transcribing(p);
+  const text = job.phase === "queued" ? t.queued : job.phase === "download" ? t.downloading(Math.round(job.done * MODEL_MB), MODEL_MB) : !job.asr ? t.compressing : job.phase === "starting" ? t.starting : t.transcribing(p);
   return (
     <div className="progress">
       <label>{text}{job.lang && <>. {t.heardLang(t.langs[job.lang])}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>

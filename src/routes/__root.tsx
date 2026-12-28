@@ -15,8 +15,6 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "kunkakunka" },
       { name: "description", content: "Voice notes, transcribed on your own device." },
-      { name: "theme-color", content: "#ffd21f", media: "(prefers-color-scheme: light)" },
-      { name: "theme-color", content: "#0c0b08", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-title", content: "kunkakunka" },
     ],
     links: [
@@ -33,7 +31,11 @@ export const Route = createRootRoute({
 function Document({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><HeadContent /></head>
+      <head><HeadContent />
+        {/* Here because the router keeps only one meta of each name */}
+        <meta name="theme-color" content="#ffd21f" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#0c0b08" media="(prefers-color-scheme: dark)" />
+      </head>
       <body>{children}<Scripts /></body>
     </html>
   );
