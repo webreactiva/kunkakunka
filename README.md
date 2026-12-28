@@ -2,7 +2,7 @@
   <img src="docs/images/banner.png" alt="kunkakunka" width="640">
 </p>
 
-<p align="center"><strong>Voice notes, transcribed on your own device.</strong><br><a href="README.es.md">En español</a> · <a href="https://kunkakunka.cocostack.com">Try it</a> · <a href="docs/install.md">Install it</a></p>
+<p align="center"><strong>Voice notes, transcribed on your own device.</strong><br><a href="README.es.md">En español</a> · <a href="docs/install.md">Install it</a></p>
 
 Record a note, or open an audio or video file. The text is made inside your browser: **no server hears your audio to transcribe it.** Correct it while you listen to each word, and find it again later.
 

@@ -13,7 +13,8 @@ export function SignIn({ token }: { token?: string }) {
   const { t } = useI18n(), navigate = useNavigate(), { mode, open } = useKind(), beta = mode === "demo" && !open, used = useRef(false);
   const enter = useMutation({
     mutationFn: signInWith, networkMode: "always",
-    onSuccess: () => navigate({ to: "/", replace: true }),
+    // The app is already open while the notes come: whoever has gone somewhere stays there
+    onSuccess: () => { if (location.pathname === "/signin") void navigate({ to: "/", replace: true }); },
     onError: () => navigate({ to: "/signin", replace: true }),
   });
   const ask = useMutation({ mutationFn: askAccess, networkMode: "always" });

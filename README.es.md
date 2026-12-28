@@ -2,7 +2,7 @@
   <img src="docs/images/banner.png" alt="kunkakunka" width="640">
 </p>
 
-<p align="center"><strong>Notas de voz que se transcriben en tu dispositivo.</strong><br><a href="README.md">In English</a> · <a href="https://kunkakunka.cocostack.com">Pruébalo</a> · <a href="#instalarlo">Instálalo</a></p>
+<p align="center"><strong>Notas de voz que se transcriben en tu dispositivo.</strong><br><a href="README.md">In English</a> · <a href="#instalarlo">Instálalo</a></p>
 
 Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu navegador: **ningún servidor oye tu audio para transcribirlo.** Lo corriges oyendo cada palabra y lo encuentras cuando lo necesites.
 

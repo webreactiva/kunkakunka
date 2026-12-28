@@ -49,6 +49,8 @@ test("an invitation can bring the notes", async ({ page }) => {
   await expect(page).toHaveURL(/\/n\//);
   await page.goto(await linkFor(page, "bea@example.com"));
   await page.getByRole("button", { name: "It is me, save them in my account" }).click();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.locator("#main")).toBeFocused();
   await expect.poll(async () => (await (await page.request.get(`${OPEN}/api/sync`)).json()).notes?.[0]?.audio, { timeout: 15_000 }).toBeTruthy();
 });
 
@@ -182,16 +184,6 @@ test("an older copy of the server gets back what the devices have", async ({ pag
     await expect(page.locator(".list li")).toHaveCount(1);
     expect(asked).toBeLessThan(30);
   } finally { await stop(); }
-});
-
-test("the focus goes back to where it was", async ({ page }) => {
-  await page.goto(OPEN);
-  await add(page);
-  await expect(page).toHaveURL(/\/n\//);
-  await page.goto(await linkFor(page, "carla@example.com"));
-  await page.getByRole("button", { name: "It is me, leave them only here" }).click();
-  await expect(page.locator("dialog")).toHaveCount(0);
-  await expect(page.locator("#main")).toBeFocused();
 });
 
 test("without connection, the model says that it is the connection", async ({ page }) => {

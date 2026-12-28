@@ -11,11 +11,12 @@ const write = async (p: Page) => {
   await expect(p.locator(".transcript")).toContainText("your country", { timeout: 40_000 });
 };
 async function enter(p: Page, name: string, email: string) {
+  const all = () => readFileSync(`test-results/${name}/log.txt`, "utf8").split("\n").filter((l) => l.includes(` ${email}: `)), before = all().length;
   await p.getByLabel("Email").fill(email);
   await p.getByRole("button", { name: "Send me a link" }).click();
-  const link = () => readFileSync(`test-results/${name}/log.txt`, "utf8").split("\n").filter((l) => l.includes(` ${email}: `)).at(-1)?.match(/http\S+/)?.[0];
-  await expect.poll(link).toBeTruthy();
-  await p.goto(link()!);
+  // Each link works once: not the one of another test
+  await expect.poll(() => all().length).toBeGreaterThan(before);
+  await p.goto(all().at(-1)!.match(/http\S+/)![0]);
 }
 
 test("just installed: no account, no limits, and the notes are on the server for the other browsers", async ({ page, browser }) => {
@@ -73,6 +74,21 @@ test("private: nothing without signing in, and everything after", async ({ page,
   const log = readFileSync("test-results/private/log.txt", "utf8");
   expect(log).toContain("stranger@example.com asked for a link and has no access");
   expect(log).not.toContain("link for stranger@example.com");
+});
+
+test("private: whoever opens a file while still signing in stays in its note", async ({ page }) => {
+  // The notes of the account are slow to come
+  let go = () => {};
+  const wait = new Promise<void>((ok) => { go = ok; });
+  await page.route(/\/api\/sync/, async (r) => { await wait; await r.continue(); });
+  await page.goto(PRIVATE);
+  await enter(page, "private", "admin@example.com");
+  await expect(page.getByRole("button", { name: "Record" })).toBeVisible();
+  await page.locator("input[type=file]").first().setInputFiles(SPEECH);
+  await expect(page).toHaveURL(/\/n\//);
+  go();
+  await expect(page.locator(".sync")).toContainText("saved to your account", { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/n\//);
 });
 
 test("open: a demo for everyone, and an account for whoever wants it", async ({ page, browser }) => {

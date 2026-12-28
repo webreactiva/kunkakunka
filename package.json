@@ -4,7 +4,6 @@
   "private": true,
   "description": "Voice notes transcribed on your own device. Open source PWA.",
   "license": "GPL-3.0-or-later",
-  "homepage": "https://kunkakunka.cocostack.com",
   "repository": "https://github.com/webreactiva/kunkakunka",
   "author": "Dani Primo (https://www.webreactiva.com)",
   "type": "module",
