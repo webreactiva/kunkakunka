@@ -118,3 +118,33 @@ test("who made it comes first, and the project can be shared", async ({ page }) 
   await page.getByLabel("Language of the app").selectOption("es");
   await expect(page.locator("main p").first()).toContainText("Creado con amor por Dani Primo, de webreactiva.com");
 });
+
+test("when the server changes its mode, what only this device had is not lost, and the rest is not given to someone else", async ({ page }) => {
+  // The server is the same one: only its answer about how it is used changes
+  let mode = "local";
+  await page.route("**/api/config", async (r) => { const res = await r.fetch(), body = await res.json(); await r.fulfill({ json: { ...body, mode, open: false } }); });
+  const raw = () => page.evaluate(() => new Promise<{ title: string; owner: string | null; rev: number; remote: unknown; local: { id: string } | null }[]>((ok) => {
+    indexedDB.open("kunkakunka").onsuccess = (e) => { const r = (e.target as IDBOpenDBRequest).result.transaction("notes").objectStore("notes").getAll(); r.onsuccess = () => ok(r.result); };
+  }));
+  await page.goto(LOCAL);
+  const add = (name: string) => page.locator("input[type=file]").first().setInputFiles({ name, mimeType: "audio/wav", buffer: readFileSync(SPEECH) });
+  await add("saved.wav");
+  await expect.poll(async () => (await raw()).find((n) => n.title === "saved")?.remote, { timeout: 15_000 }).toBeTruthy();
+  await page.route(/\/api\/(notes|audio|sync)/, (r) => r.abort());
+  await page.goto(LOCAL);
+  await add("only-here.wav");
+  await expect.poll(async () => (await raw()).some((n) => n.title === "only-here")).toBe(true);
+  const before = (await raw()).find((n) => n.title === "only-here")!;
+  mode = "demo";
+  await page.goto(LOCAL);
+  await expect(page.locator(".list li")).toHaveCount(1);
+  await expect(page.locator(".list")).toContainText("only-here");
+  const after = await raw();
+  expect(after.find((n) => n.title === "saved")).toMatchObject({ owner: "local" });
+  expect(after.find((n) => n.title === "only-here")).toMatchObject({ owner: null, rev: 0, remote: null });
+  expect(after.find((n) => n.title === "only-here")!.local!.id).not.toBe(before.local!.id);
+  mode = "local";
+  await page.goto(LOCAL);
+  await expect(page.locator(".list")).toContainText("saved");
+  await expect(page.locator(".list")).toContainText("only-here");
+});

@@ -10,7 +10,7 @@ First decide who will use it. `MODE`, in `.env`, says so.
 | Who gets an account | – | Whoever you invite | With `REGISTRATION=closed`, whoever asks and you accept. With `REGISTRATION=open`, anyone |
 | Needs | Nothing | HTTPS, a secret, an administrator and better a mail server | The same as `private` |
 
-Without `MODE`, it is `local` if `BASE_URL` is localhost or is not set, and `private` if it is any other address. So a copy that is published without thinking about it is closed, not open.
+Without `MODE`, it is `local` if `BASE_URL` is localhost or is not set, and `private` if it is any other address. **Before putting a copy on a public address, set `MODE` and `BASE_URL` yourself:** if they are missing, the server believes it is at home, and some proxies hide that the visitors come from outside.
 
 In every mode the transcription happens in the browser. The server only serves the app and the speech model, and keeps the notes.
 
@@ -38,10 +38,10 @@ docker compose up -d
 
 To use it from your phone at home:
 
-1. Browsers only give the microphone to pages with HTTPS, so `http://192.168.1.10:3000` is not enough. The simplest way is a private network with certificates, such as [Tailscale](https://tailscale.com/kb/1312/serve) (`tailscale serve 3000`), or a proxy like Caddy in your network.
+1. Browsers only give the microphone to pages with HTTPS, so `http://192.168.1.10:3000` is not enough. The simplest way is a private network with certificates, such as [Tailscale](https://tailscale.com/kb/1312/serve) (`tailscale serve 3000`), or a proxy such as Caddy on the same computer.
 2. Set `MODE=local` and `BASE_URL` to that address.
 
-Do not put a `local` copy behind an address that anyone can open. For that there is `private`.
+Never put a `local` copy behind an address that anyone can open, not even for a moment: with a proxy that does not say who is calling, it would answer everyone. For that there is `private`.
 
 ## For you and the people you let in: `private`
 
@@ -59,7 +59,7 @@ MAIL_FROM=kunkakunka <notes@example.com>
 
 Open the page and write your email: you get a link to come in. There are no passwords. Without `SMTP_URL` the link is written in the server log, which is enough if you are the only one.
 
-In Settings, "Manage access" lets you invite others and close their access. `ALLOWED_EMAILS` does the same from the configuration.
+In Settings, "Manage access" lets you invite others and close their access. `ALLOWED_EMAILS` does the same from the configuration, after a restart.
 
 The API gives nothing without a session. The files of the app itself can be downloaded by anyone: they are this repository.
 
@@ -73,6 +73,8 @@ The same settings, with `MODE=demo`. Visitors can try it with the limits of `DEM
 The limits of the demo are counted by IP address, not enforced: the transcription runs in the visitor's browser, and someone who can program can skip them. What an account gives (saving notes, their audio and the AI) is closed in the server. It has not been tried with many users: the audio is kept inside the database, so watch its size.
 
 ## Behind a proxy
+
+If the proxy can be reached from the internet, `MODE` has to be `private` or `demo`.
 
 HTTPS is usually in a proxy in front (Caddy, nginx, Traefik or your hosting). It has to:
 
@@ -96,7 +98,8 @@ With Docker, `compose.yaml` publishes the port only to the same computer, which 
 Change `MODE` and start it again.
 
 - From `local` to one with accounts: the notes go to the first administrator who signs in (`ADMIN_EMAILS`).
-- From accounts to `local`: the notes of the accounts stay in the database, but are not shown. They come back when you change it back.
+- From accounts to `local`: the notes of the accounts stay in the database, but are not shown. They come back when you change it back. Before changing, open the app on each device and wait until it says everything is saved.
+- From `REGISTRATION=open` to `closed`, or to `private`: those who already have an account keep it. Close in `/admin` the ones you do not want.
 
 ## Keep a copy, and update
 
@@ -111,6 +114,8 @@ pnpm build
 ```
 
 and start it again. The database is updated on start. With Docker, `git pull` and `docker compose up -d --build`.
+
+**From a version before `MODE` existed** (December 2026): they all worked as `demo` with `REGISTRATION=closed`. Set `MODE=demo` before updating, or the page will ask everyone to sign in. With Docker, remove `DATABASE_URL` from `.env` if it is a `file:` address, so that it uses the volume.
 
 ## Every setting
 

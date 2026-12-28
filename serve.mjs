@@ -22,7 +22,7 @@ const files = staticMiddleware({ dir: "dist/client", dotfiles: false });
 const page = () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 
 // Who is calling, to count the demo. Behind a proxy it is what the proxy saw: the last address of the list, the only one a visitor cannot invent
-const PRIVATE = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i;
+const PRIVATE = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe[89ab])/i;
 function clientIp(request) {
   const peer = (request.ip ?? "").replace(/^::ffff:/i, ""), named = process.env.CLIENT_IP_HEADER && request.headers.get(process.env.CLIENT_IP_HEADER);
   if (!PRIVATE.test(peer)) return peer || "unknown";

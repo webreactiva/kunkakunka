@@ -1,6 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 import type { ApiError } from "../../shared/api.ts";
-import { isAdmin } from "./access.ts";
+import { isAdmin, mayEnter } from "./access.ts";
 import { auth } from "./auth.ts";
 import { env } from "./env.ts";
 import { clientIp } from "./limits.ts";
@@ -47,7 +47,8 @@ export async function who(request: Request) {
     return { id: LOCAL, admin: false };
   }
   const s = await (await auth()).api.getSession({ headers: request.headers });
-  return s && { id: s.user.id, admin: isAdmin(s.user.email) };
+  // Each time: access can also be closed from the configuration
+  return s && (await mayEnter(s.user.email)) ? { id: s.user.id, admin: isAdmin(s.user.email) } : null;
 }
 /** For signed-in users only. The handlers get their `userId`. */
 export const signedIn = createMiddleware().middleware([errors]).server(async ({ next, request }) => {

@@ -116,7 +116,15 @@ export async function adopt(u: User) {
   for (const n of notes.toArray) if (n.owner === null) await edit(n.id, { owner: u.id });
 }
 
-/** Without accounts there is one person, already in. If the server starts to have them, the notes of this device wait for someone to sign in. */
+/** As if it had just been made here: for another account, its versions and the number of its audio mean nothing. */
+const anew = (n: Note, owner: string | null) => save({ ...n, owner, rev: 0, dirty: true, remote: null, local: n.local && { ...n.local, id: crypto.randomUUID() } });
+/** What only this device has. */
+const onlyHere = (n: Note, owner: (o: string) => boolean) => !n.deleted && n.owner !== null && owner(n.owner) && isPending(n) && (!!n.local || !n.remote);
+
+/**
+ * Without accounts there is one person, already in. When the server changes to that, or from that, what it already has stays with
+ * whoever it belongs to, and what it has not seen goes on with the person who is here.
+ */
 async function settle(mode: Config["mode"]) {
   const u = user.get();
   if (mode === "local" && u?.id !== LOCAL) {
@@ -124,11 +132,12 @@ async function settle(mode: Config["mode"]) {
     await kv.set("user", me);
     user.set(me);
     await adopt(me);
+    for (const n of notes.toArray) if (onlyHere(n, (o) => o !== LOCAL)) await anew(n, LOCAL);
   } else if (mode !== "local" && u?.id === LOCAL) {
     await kv.delete("user");
     await kv.delete(`cursor:${LOCAL}`);
     user.set(null);
-    for (const n of notes.toArray) if (n.owner === LOCAL) await save({ ...n, owner: null });
+    for (const n of notes.toArray) if (onlyHere(n, (o) => o === LOCAL)) await anew(n, null);
   }
 }
 
