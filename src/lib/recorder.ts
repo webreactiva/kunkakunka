@@ -2,9 +2,10 @@
 import { keepAwake } from "./awake.ts";
 import { createAtom } from "@tanstack/react-store";
 import { createNote, db } from "./store.ts";
+import { soundFor } from "./session.ts";
 import mic from "../engine/mic.worklet.ts?worker&url";
 
-export interface RecorderState { phase: "off" | "starting" | "on" | "paused"; seconds: number; levels: number[] }
+export interface RecorderState { phase: "off" | "starting" | "on" | "paused"; seconds: number; /** Loudness of the last moments, in decibels: 0 is the most there can be. */ levels: number[] }
 const OFF: RecorderState = { phase: "off", seconds: 0, levels: [] };
 export const recorder = createAtom<RecorderState>(OFF);
 
@@ -19,6 +20,7 @@ let session: { stop(keep: boolean): Promise<Blob | null>; pause(): void; resume(
 export async function startRecording(onCut: () => void, max = 0, hear?: Promise<((pcm: Float32Array<ArrayBuffer>, rate: number) => void) | null>) {
   if (recorder.get().phase !== "off") return;
   recorder.set({ ...OFF, phase: "starting" });
+  soundFor("play-and-record");
   // Before any wait: Safari only lets sound start within the tap itself. Later, it would stay suspended: a flat wave and no text
   const ctx = new AudioContext(), wake = () => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {}); };
   wake();
@@ -28,6 +30,7 @@ export async function startRecording(onCut: () => void, max = 0, hear?: Promise<
   } catch (e) {
     recorder.set(OFF);
     void ctx.close();
+    soundFor("playback");
     throw new Error((e as DOMException).name === "NotFoundError" ? "micMissing" : "micDenied");
   }
   const id = `${Date.now()}`, startedAt = Date.now(), d = await db();
@@ -70,7 +73,7 @@ export async function startRecording(onCut: () => void, max = 0, hear?: Promise<
     if (max && seconds() >= max) return onCut();
     an.getFloatTimeDomainData(buf);
     const rms = Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length);
-    recorder.set({ phase: "on", seconds: seconds(), levels: [...recorder.get().levels, Math.max(0, Math.min(100, Math.round(1.7 * (20 * Math.log10(rms + 1e-9) + 60))))].slice(-BARS) });
+    recorder.set({ phase: "on", seconds: seconds(), levels: [...recorder.get().levels, Math.round(20 * Math.log10(rms + 1e-9))].slice(-BARS) });
   }, 100);
 
   // A call, or the microphone unplugged: what there is becomes a note
@@ -87,7 +90,7 @@ export async function startRecording(onCut: () => void, max = 0, hear?: Promise<
       ctx.onstatechange = null;
       if (rec.state !== "inactive") await new Promise((ok) => { rec.onstop = ok; rec.stop(); });
       stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-      await ctx.close(); await writes; awake();
+      await ctx.close(); soundFor("playback"); await writes; awake();
       return keep && chunks.length ? new Blob(chunks, { type: rec.mimeType.split(";")[0] }) : null;
     },
   };

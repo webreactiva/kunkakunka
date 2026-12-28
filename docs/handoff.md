@@ -75,4 +75,6 @@ La página principal pesa unos 245 kB comprimida; TanStack DB es unos 75. Se baj
 
 Safari, avisado por el autor y corregido sin poder confirmarlo en un aparato de Apple: el modelo no estaba sin conexión (en WebKitGTK 2.52 sí funcionaba; la causa más probable es que la aplicación instalada tiene su propio almacenamiento) y la onda no se movía al grabar (el `AudioContext` se creaba después de esperar al micrófono). Hay tests que imitan los dos casos.
 
+También en Safari, con la aplicación instalada, el autor avisó de que el reproductor no se oía. Sin poder comprobar la causa en un iPhone, se cubren tres: el sonido vuelve del auricular al altavoz (`src/lib/session.ts`), un WebM que no se reproduce pasa a MP4 sin codificar otra vez (`src/lib/playable.ts`) y una copia comprimida que sale muda no sustituye a la grabación (`sounds` en `engine.worker.ts`). `/diagnostics` dice cuál es.
+
 Riesgos que siguen abiertos: Safari sin codificador de Opus (se sube el audio original, que puede pasar del límite de 100 MB) y que el navegador borre los datos de una web que no se usa (con cuenta no se pierden).

@@ -9,9 +9,9 @@ import { errorText, messages, useI18n } from "../i18n/index.ts";
 import { demo, maxSeconds } from "../lib/demo.ts";
 import { clock } from "../lib/format.ts";
 import { KEYS } from "../lib/keys.ts";
-import { BARS, pauseRecording, recorder, resumeRecording, startRecording, stopRecording } from "../lib/recorder.ts";
+import { pauseRecording, recorder, resumeRecording, startRecording, stopRecording } from "../lib/recorder.ts";
 import { toast } from "../lib/toast.ts";
-import { Wave } from "./Wave.tsx";
+import { Meter, SILENCE } from "./Meter.tsx";
 
 /** Recording, always within reach of the thumb. */
 export function Dock({ onFiles }: { onFiles: (f: Iterable<File>) => void }) {
@@ -35,11 +35,11 @@ export function Dock({ onFiles }: { onFiles: (f: Iterable<File>) => void }) {
   useHotkey(KEYS.record, () => void (live ? finish() : start()));
 
   if (live) {
-    const levels = [...Array<number>(BARS - r.levels.length).fill(0), ...r.levels];
+    const deaf = r.phase === "on" && r.levels.length >= 30 && r.levels.slice(-30).every((v) => v < SILENCE);
     return (
       <section className="dock live" aria-label={r.phase === "on" ? t.recording : t.paused}>
-        <p className="state"><span>{r.phase === "on" ? t.recording : t.paused}</span><span className="time" role="timer">{clock(r.seconds)}</span></p>
-        <Wave peaks={levels} cols={BARS} rows={14} />
+        <p className="state"><span className={r.phase === "on" ? "beat" : undefined}>{r.phase !== "on" ? t.paused : deaf ? t.noSound : t.recording}</span><span className="time" role="timer">{clock(r.seconds)}</span></p>
+        <Meter levels={r.levels} />
         <div className="keys">
           <button onClick={() => { if (confirm(t.discardAsk)) { endLive(); void stopRecording(false); } }}><Trash />{t.discard}</button>
           {r.phase === "on" ? <button onClick={pauseRecording}><Pause />{t.pause}</button> : <button onClick={resumeRecording}><Play />{t.resume}</button>}

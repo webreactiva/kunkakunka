@@ -29,7 +29,7 @@ export const es: Messages = {
   undo: "Deshacer",
 
   pause: "Pausar", resume: "Seguir", finish: "Terminar", discard: "Descartar",
-  recording: "Grabando", paused: "En pausa",
+  recording: "Grabando", noSound: "Grabando, pero no llega sonido", paused: "En pausa",
   discardAsk: "¿Descartar esta grabación? No se podrá recuperar.",
   micDenied: "El navegador no deja que esta página use el micrófono. Permítelo en los ajustes del sitio y vuelve a probar.",
   micMissing: "No se ha encontrado ningún micrófono.",
@@ -64,6 +64,7 @@ export const es: Messages = {
   heardLang: (l) => `Idioma: ${l}`,
   noSpeech: "No se ha encontrado voz en este audio.",
   audioElsewhere: "El audio de esta nota aún no ha llegado a tu cuenta. Sigue en el dispositivo que la grabó.",
+  cannotPlay: "Este navegador no puede reproducir el audio de esta nota. El texto y el archivo están a salvo: puedes descargar el audio.",
   errors: {
     format: "Este navegador no puede leer ese fichero. Prueba con mp3, m4a o wav.",
     "no-audio": "Ese fichero no tiene audio.",

@@ -167,6 +167,8 @@ test("the wave moves where sound can only start within the tap, as in Safari", a
     let tapped = true;
     const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (c) => { const s = await ask(c); tapped = false; return s; };
+    const kinds: string[] = [];
+    Object.defineProperty(navigator, "audioSession", { value: { get type() { return kinds.join(" "); }, set type(v) { kinds.push(v); } } });
     window.AudioContext = class extends AudioContext {
       constructor() { super(); if (!tapped) { void this.suspend(); this.resume = () => Promise.reject(new Error("no tap")); } }
     };
@@ -176,6 +178,45 @@ test("the wave moves where sound can only start within the tap, as in Safari", a
   await expect(page.getByRole("timer")).toHaveText("0:03", { timeout: 10_000 });
   // Flat, every column would be two cells high
   await expect.poll(() => page.locator(".dock .wave path").last().getAttribute("d").then((d) => new Set(d!.match(/v\d+/g)).size)).toBeGreaterThan(2);
+  // And the sound goes back from the earpiece to the speaker
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.locator(".player")).toBeVisible();
+  expect(await page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)).toBe("play-and-record playback");
+});
+
+test("where WebM does not play, the audio is given as MP4", async ({ page }) => {
+  await page.addInitScript(() => {
+    const make = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (b) => make(b instanceof Blob && b.type.includes("webm") ? new Blob(["not for this browser"], { type: b.type }) : b);
+  });
+  await open(page);
+  const audio = page.locator("audio");
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.duration), { timeout: 15_000 }).toBeGreaterThan(10);
+  await expect(page.locator(".progress")).toHaveCount(0);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.5);
+});
+
+const storedType = (p: Page) => p.evaluate(() => new Promise<string>((ok) => {
+  indexedDB.open("kunkakunka").onsuccess = (e) => {
+    const r = (e.target as IDBOpenDBRequest).result.transaction("audio").objectStore("audio").getAll();
+    r.onsuccess = () => ok(r.result.map((b: Blob) => b.type).join());
+  };
+}));
+test("a mute compressed copy never replaces the recording", async ({ browser }) => {
+  for (const [mute, type] of [[true, "audio/wav"], [false, "audio/webm"]] as const) {
+    const page = await (await browser.newContext({ serviceWorkers: "block" })).newPage();
+    if (mute) await page.route(/engine\.worker/, async (r) => {
+      const res = await r.fetch();
+      const quiet = `const enc = AudioEncoder.prototype.encode; AudioEncoder.prototype.encode = function (d) {
+        enc.call(this, new AudioData({ format: "f32", sampleRate: d.sampleRate, numberOfFrames: d.numberOfFrames, numberOfChannels: 1, timestamp: d.timestamp, data: new Float32Array(d.numberOfFrames) })); };`;
+      await r.fulfill({ response: res, body: quiet + (await res.text()) });
+    });
+    await open(page);
+    await expect(page.locator(".note .meta")).toContainText("0:11", { timeout: 15_000 });
+    expect(await storedType(page)).toBe(type);
+    await page.context().close();
+  }
 });
 
 test("what another app shares becomes a note", async ({ page }) => {

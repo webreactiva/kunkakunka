@@ -27,7 +27,7 @@ export const en = {
   undo: "Undo",
 
   pause: "Pause", resume: "Resume", finish: "Finish", discard: "Discard",
-  recording: "Recording", paused: "Paused",
+  recording: "Recording", noSound: "Recording, but no sound is coming in", paused: "Paused",
   discardAsk: "Discard this recording? It cannot be recovered.",
   micDenied: "The browser is not letting this page use the microphone. Allow it in the site settings and try again.",
   micMissing: "No microphone was found.",
@@ -62,6 +62,7 @@ export const en = {
   heardLang: (l: string) => `Language: ${l}`,
   noSpeech: "No speech was found in this audio.",
   audioElsewhere: "The audio of this note has not reached your account yet. It is still on the device that recorded it.",
+  cannotPlay: "This browser cannot play the audio of this note. The text and the file are safe: you can download the audio.",
   errors: {
     format: "This browser cannot read that file. Try mp3, m4a or wav.",
     "no-audio": "That file has no audio.",

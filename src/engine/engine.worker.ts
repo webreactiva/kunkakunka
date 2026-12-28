@@ -10,6 +10,8 @@ import { concat, type TinyAsr } from "./tinyasr.ts";
 
 const BITRATE = 24_000;
 const LID_SECONDS = 60;
+/** Seconds of the compressed copy that are listened to before trusting it. */
+const CHECKED = 30;
 const send = (e: EngineEvent) => postMessage(e);
 
 class Failure extends Error {
@@ -47,11 +49,12 @@ async function run({ source, asr, encode }: Job) {
   const speech = asr && !long ? await openSpeech(asr) : null;
   const opus = encode ? await openOpus() : null;
   const peaks = peakMeter();
-  let rs: ReturnType<typeof resampler> | null = null, samples = 0, said = 0;
+  let rs: ReturnType<typeof resampler> | null = null, samples = 0, said = 0, loud = 0;
 
   const feed = async (pcm: Float32Array<ArrayBuffer>) => {
     if (!pcm.length) return;
     peaks.push(pcm);
+    if (samples < CHECKED * RATE) for (const v of pcm) loud += v * v;
     await opus?.add(pcm, samples / RATE);
     speech?.push(pcm);
     samples += pcm.length;
@@ -72,8 +75,26 @@ async function run({ source, asr, encode }: Job) {
   if (rs) await feed(rs.flush());
   if (!samples) throw new Failure("no-audio", "empty track");
   speech?.finish();
-  const audio = (await opus?.finish()) ?? null;
+  let audio = (await opus?.finish()) ?? null;
+  // It takes the place of the recording: if this browser made a mute copy, the recording stays
+  if (audio && !(await sounds(audio, loud).catch((e) => { console.warn("compressed audio:", e); return false; }))) audio = null;
   send({ type: "done", duration: samples / RATE, peaks: peaks.result(), audio, ms: performance.now() - t0 });
+}
+
+/** Whether the copy has about the same energy as the original at the start. */
+async function sounds(copy: Blob, expected: number) {
+  if (expected < 1e-3) return true; // silence, already in the original
+  const track = await new Input({ source: new BlobSource(copy), formats: ALL_FORMATS }).getPrimaryAudioTrack();
+  if (!track || !(await track.canDecode())) return false;
+  let energy = 0;
+  for await (const s of new AudioSampleSink(track).samples(0, CHECKED)) {
+    const ch = new Float32Array(s.numberOfFrames);
+    s.copyTo(ch, { planeIndex: 0, format: "f32-planar" });
+    // The decoder may give 48 kHz
+    for (const v of ch) energy += (v * v * RATE) / s.sampleRate;
+    s.close();
+  }
+  return energy > expected * 0.1;
 }
 
 async function openSpeech(o: NonNullable<Job["asr"]>) {

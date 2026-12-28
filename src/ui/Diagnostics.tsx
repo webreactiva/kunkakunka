@@ -29,6 +29,8 @@ export function Diagnostics() {
         ["Relaxed SIMD", yes(hasRelaxedSimd())],
         ["Recording", typeof MediaRecorder === "undefined" ? t.no : ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].filter((m) => MediaRecorder.isTypeSupported(m)).join(", ") || t.no],
         ["Compress to Opus", yes(await canEncodeAudio("opus", { numberOfChannels: 1, sampleRate: 16000 }).catch(() => false))],
+        ["Plays Opus", ["audio/webm;codecs=opus", "audio/mp4;codecs=opus"].map((m) => `${m.slice(6, 10).replace(";", "")}: ${document.createElement("audio").canPlayType(m) || t.no}`).join(", ")],
+        ["Audio session", navigator.audioSession?.type ?? t.no],
         ["Free space", est?.quota ? `${Math.round((est.quota - (est.usage ?? 0)) / 1e6)} MB` : "?"],
       ];
       for (const [c, where] of CODECS) r.push([`Opens ${where}`, yes(await canDecodeAudio(c).catch(() => false))]);
@@ -46,7 +48,7 @@ export function Diagnostics() {
       if (e.type === "ready") ready = `${e.threads} threads, model ready in ${(e.loadMs / 1000).toFixed(1)} s`;
       if (e.type === "words" && text.length < 80) text = e.paragraphs.flat().map((x) => x[0]).join(" ").slice(0, 80);
       if (e.type === "error") finish(`${e.code}: ${e.detail}`);
-      if (e.type === "done") finish(`${e.duration.toFixed(1)} s of audio in ${(e.ms / 1000).toFixed(1)} s, ${ready}, compressed ${e.audio ? `${Math.round(e.audio.size / 1000)} kB` : "no"}. "${text}"`);
+      if (e.type === "done") finish(`${e.duration.toFixed(1)} s of audio in ${(e.ms / 1000).toFixed(1)} s, ${ready}, compressed copy ${e.audio ? `${Math.round(e.audio.size / 1000)} kB, it sounds` : "not good, the original is kept"}. "${text}"`);
     };
     w.postMessage({ type: "start", source, encode: true, asr: { lang: "auto", threads: threads(), beam: BEAM, maxSeconds: 0 } } satisfies Job);
   });

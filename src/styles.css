@@ -124,6 +124,12 @@ aside:has(.live-text) > .empty { display: none; }
 .dock.live .main:focus-visible { outline-color: #17160f; }
 .dock .wave { justify-self: end; max-width: none; }
 .dock.live { overflow: hidden; }
+/* From edge to edge */
+.dock.live .wave { margin-right: -1rem; }
+/* The light of a recorder: a square that blinks */
+.beat::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 0.5rem; background: currentColor; animation: beat 1s steps(1) infinite; }
+@keyframes beat { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .beat::before { animation: none; } }
 .state { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700; }
 .state .time { font-size: 2.75rem; letter-spacing: -0.04em; }
 /* A row of equal keys with the name under the drawing, as in a recorder */
