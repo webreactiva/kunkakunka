@@ -79,7 +79,7 @@ HOST=127.0.0.1
    WantedBy=multi-user.target
    ```
 
-   `User` has to be able to write in the `data` folder. Then, `systemctl enable --now kunkakunka`.
+   `which node` says the path for `ExecStart`. `User` has to exist and be able to write in the `data` folder. Then, `systemctl enable --now kunkakunka`.
 4. Open `/api/health` in your domain: it has to say `"mode":"private"`.
 
 Open the page and write your email, one of `ADMIN_EMAILS`: you get a link to come in. There are no passwords. Without `SMTP_URL` the link is written in the server log, which is enough if you are the only one. If no link comes, look at the log: it says so when the address has no access.

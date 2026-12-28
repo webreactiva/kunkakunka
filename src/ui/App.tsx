@@ -105,7 +105,7 @@ export function App() {
       onDrop={(e) => { e.preventDefault(); setOver(false); void open(e.dataTransfer.files); }}
     >
       <a className="skip" href="#main">{t.skip}</a>
-      <aside>
+      <aside id="list" tabIndex={-1}>
         {brand}
         <NoteList />
         <SyncStatus />

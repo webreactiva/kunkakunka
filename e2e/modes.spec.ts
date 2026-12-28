@@ -91,6 +91,22 @@ test("private: whoever opens a file while still signing in stays in its note", a
   await expect(page).toHaveURL(/\/n\//);
 });
 
+test("private: signing out warns of an audio that is not in the account yet", async ({ page }) => {
+  await page.goto(PRIVATE);
+  await enter(page, "private", "admin@example.com");
+  // It never ends being prepared
+  await page.route(/engine\.worker/, () => {});
+  await page.locator("input[type=file]").first().setInputFiles(SPEECH);
+  await expect(page).toHaveURL(/\/n\//);
+  await expect(page.locator(".sync")).toContainText("waiting to be saved");
+  await page.getByRole("link", { name: "Settings" }).click();
+  let said = "";
+  page.once("dialog", (d) => { said = d.message(); void d.dismiss(); });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(() => said).toContain("1 note has not been saved to your account yet and would be lost");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
 test("open: a demo for everyone, and an account for whoever wants it", async ({ page, browser }) => {
   await page.goto(OPEN);
   await expect(page.locator(".sync")).toContainText("3 of 3 transcriptions left");

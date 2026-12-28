@@ -212,3 +212,21 @@ test("without connection, the model says that it is the connection", async ({ pa
   await get.click();
   await expect(page.getByText("The speech model could not be downloaded. Check your connection")).toBeVisible();
 });
+
+for (const [size, width, place] of [["a computer", 1280, "#main"], ["a phone", 360, "#list"]] as const) test(`on ${size}, after finding and after deleting, the focus is not lost`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 720 });
+  await page.goto(LOCAL);
+  await add(page, "to-delete.wav");
+  await expect(page).toHaveURL(/\/n\//);
+  await page.getByRole("button", { name: "Transcribe", exact: true }).or(page.getByRole("button", { name: "Download and transcribe" })).click();
+  await expect(page.locator(".transcript")).toContainText("your country", { timeout: 40_000 });
+  const find = page.getByRole("button", { name: "Find and replace" });
+  await find.click();
+  await page.getByLabel("Find", { exact: true }).press("Escape");
+  await expect(find).toBeFocused();
+  page.once("dialog", (d) => d.accept());
+  await page.locator(".more summary").click();
+  await page.getByRole("button", { name: "Delete note" }).click();
+  await expect(page).not.toHaveURL(/\/n\//);
+  await expect(page.locator(place)).toBeFocused();
+});

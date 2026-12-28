@@ -14,7 +14,8 @@ export function registerWorker() {
       toast(t.updateReady, { label: t.reload, run: () => { asked = true; reg.waiting?.postMessage("activate"); } }, Infinity);
     };
     offer();
-    reg.addEventListener("updatefound", () => reg.installing?.addEventListener("statechange", offer));
+    // Only when it has just been installed. The first one goes on to take over the page, and Safari still has it as waiting meanwhile
+    reg.addEventListener("updatefound", () => { const w = reg.installing; w?.addEventListener("statechange", () => { if (w.state === "installed") offer(); }); });
     setInterval(() => void reg.update().catch(() => {}), 3_600_000);
   }, (e) => console.warn("service worker:", e));
   sw.addEventListener("controllerchange", () => { if (asked) location.reload(); });

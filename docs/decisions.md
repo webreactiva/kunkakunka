@@ -37,7 +37,7 @@ The reference of the 74 minutes is another automatic transcript.
 
 ## Not tried yet
 
-- **Speed and memory on real phones.** The live text has been seen working on an iPhone. Nobody has measured a one-hour recording there. `/diagnostics` makes the report.
+- **Speed and memory on real phones.** The live text has been seen working on an iPhone. Nobody has measured a one-hour recording there: in Chromium on a server, one that was cut and recovered got to the end, text and audio. `/diagnostics` makes the report.
 - Firefox, sharing from Android and opening files from a computer with the installed app.
 - Going through the whole app with a screen reader.
 - Many users on one server.
