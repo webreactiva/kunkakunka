@@ -23,7 +23,7 @@ Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu naveg
 Necesitas [Node](https://nodejs.org) 22.18 o posterior y [pnpm](https://pnpm.io).
 
 ```bash
-git clone https://github.com/delineas/kunkakunka.git
+git clone https://github.com/webreactiva/kunkakunka.git
 cd kunkakunka
 pnpm install
 pnpm build

@@ -19,7 +19,7 @@ In every mode the transcription happens in the browser. The server only serves t
 You need [Node](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io).
 
 ```bash
-git clone https://github.com/delineas/kunkakunka.git
+git clone https://github.com/webreactiva/kunkakunka.git
 cd kunkakunka
 pnpm install
 pnpm build
@@ -47,7 +47,7 @@ Never put a `local` copy behind an address that anyone can open, not even for a 
 
 You need a server with [Node](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io), or with Docker, and a domain with HTTPS (see [Behind a proxy](#behind-a-proxy)).
 
-1. Get the code: `git clone https://github.com/delineas/kunkakunka.git && cd kunkakunka`
+1. Get the code: `git clone https://github.com/webreactiva/kunkakunka.git && cd kunkakunka`
 2. Write the settings in a file called `.env`, in that folder:
 
 ```ini

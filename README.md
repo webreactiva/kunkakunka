@@ -23,7 +23,7 @@ Record a note, or open an audio or video file. The text is made inside your brow
 You need [Node](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io).
 
 ```bash
-git clone https://github.com/delineas/kunkakunka.git
+git clone https://github.com/webreactiva/kunkakunka.git
 cd kunkakunka
 pnpm install
 pnpm build
