@@ -12,7 +12,9 @@ Estado del producto a 28 de diciembre de 2026. Parte del handoff del experimento
 | Diseño | La pantalla de una grabadora: píxeles negros sobre amarillo, o amarillos sobre negro de noche. Iconos de Pixelarticons (MIT) |
 | Base de datos | SQLite propio. Con `DATABASE_URL=libsql://…` pasa a Turso |
 | Qué se guarda en la cuenta | Texto y audio comprimido (Opus, 24 kbps) |
-| Acceso | Better Auth con enlace por correo |
+| Sin cuenta | Demo: 3 transcripciones al día por IP, de hasta 15 minutos, con edición y exportación. Las notas no salen del navegador |
+| Con cuenta | Servicio completo, en beta cerrada. Se pide con un formulario y lo aprueba un administrador en `/admin` |
+| Acceso | Better Auth con enlace por correo, siempre. No hay página de entrada aparte: el formulario de acceso envía el enlace a quien ya está aprobado |
 | Corrección con IA | Opcional, sobre el texto, con un modelo barato (GPT Luna por OpenRouter) |
 | Licencia | GPL-3.0 o posterior: la de tinyasr |
 | Analítica | Ninguna |
@@ -20,7 +22,12 @@ Estado del producto a 28 de diciembre de 2026. Parte del handoff del experimento
 Decisiones tomadas al construirlo, que se pueden cambiar:
 
 - **El audio va dentro de la base de datos**, en trozos de 512 kB. Así hay un solo fichero que copiar y Turso funciona sin otro almacén. Con muchos usuarios saldrá más a cuenta un almacén de objetos.
-- **Se puede usar sin cuenta.** Al entrar, las notas del navegador pasan a la cuenta. Al salir, se quitan del navegador.
+- **El límite de la demo es una barrera blanda.** La transcripción ocurre en el navegador y el código es abierto: quien sepa programar puede saltárselo. El servidor solo lleva la cuenta, con un código sacado de la IP que cambia cada día. Lo que sí está cerrado en el servidor es guardar notas, el audio y la IA.
+- **Quienes comparten IP comparten las tres transcripciones**: una oficina, un aula o muchos móviles de la misma operadora. Se cambia con `DEMO_PER_DAY`.
+- **Sin conexión, la demo la cuenta el dispositivo**, para que siga funcionando.
+- **El formulario de acceso contesta lo mismo a todos**, para que nadie averigüe quién tiene cuenta.
+- **Cerrar el acceso** echa a la persona de todos sus dispositivos, pero conserva sus notas en el servidor. Los enlaces enviados antes dejan de valer.
+- **Al entrar, las notas de la demo pasan a la cuenta.** Al salir, se quitan del navegador.
 - **Si una nota cambia en dos dispositivos, no se pierde nada**: queda la del servidor y la otra se guarda como copia.
 - **El enlace del correo se puede pegar en la aplicación.** En iPhone, una PWA instalada no comparte la sesión con Safari, y el enlace se abre en Safari.
 - **Los atajos llevan siempre una tecla modificadora**, para no chocar con lectores de pantalla ni con el control por voz.
@@ -60,7 +67,7 @@ La página principal pesa unos 245 kB comprimida; TanStack DB es unos 75. Se baj
 ## Lo siguiente
 
 1. Fase 0. Si Safari de iPhone cierra la pestaña: un hilo o `beam` 1 (`src/engine/jobs.ts`).
-2. Desplegar: dominio, HTTPS, SMTP y copia de seguridad del SQLite.
+2. En el servidor: `ADMIN_EMAILS`, SMTP y copia de seguridad del SQLite.
 3. Publicar el repo, si la fase 0 convence.
 
 Riesgos que siguen abiertos: Safari sin codificador de Opus (se sube el audio original, que puede pasar del límite de 100 MB) y que el navegador borre los datos de una web que no se usa (con cuenta no se pierden).

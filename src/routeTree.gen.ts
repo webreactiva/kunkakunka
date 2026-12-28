@@ -11,11 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SigninRouteImport } from './routes/signin'
+import { Route as ApiAccessRouteImport } from './routes/api/access'
+import { Route as ApiAdminRouteImport } from './routes/api/admin'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
 import { Route as ApiCorrectRouteImport } from './routes/api/correct'
+import { Route as ApiDemoRouteImport } from './routes/api/demo'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiSyncRouteImport } from './routes/api/sync'
 import { Route as NIdRouteImport } from './routes/n.$id'
@@ -35,6 +39,11 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiagnosticsRoute = DiagnosticsRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
@@ -50,6 +59,16 @@ const SigninRoute = SigninRouteImport.update({
   path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAccessRoute = ApiAccessRouteImport.update({
+  id: '/api/access',
+  path: '/api/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminRoute = ApiAdminRouteImport.update({
+  id: '/api/admin',
+  path: '/api/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiConfigRoute = ApiConfigRouteImport.update({
   id: '/api/config',
   path: '/api/config',
@@ -58,6 +77,11 @@ const ApiConfigRoute = ApiConfigRouteImport.update({
 const ApiCorrectRoute = ApiCorrectRouteImport.update({
   id: '/api/correct',
   path: '/api/correct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDemoRoute = ApiDemoRouteImport.update({
+  id: '/api/demo',
+  path: '/api/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -104,11 +128,15 @@ const ApiNotesIdAudioRoute = ApiNotesIdAudioRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/config': typeof ApiConfigRoute
   '/api/correct': typeof ApiCorrectRoute
+  '/api/demo': typeof ApiDemoRoute
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/n/$id': typeof NIdRoute
@@ -121,11 +149,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/config': typeof ApiConfigRoute
   '/api/correct': typeof ApiCorrectRoute
+  '/api/demo': typeof ApiDemoRoute
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/n/$id': typeof NIdRoute
@@ -139,11 +171,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/admin': typeof AdminRoute
   '/diagnostics': typeof DiagnosticsRoute
   '/settings': typeof SettingsRoute
   '/signin': typeof SigninRoute
+  '/api/access': typeof ApiAccessRoute
+  '/api/admin': typeof ApiAdminRoute
   '/api/config': typeof ApiConfigRoute
   '/api/correct': typeof ApiCorrectRoute
+  '/api/demo': typeof ApiDemoRoute
   '/api/health': typeof ApiHealthRoute
   '/api/sync': typeof ApiSyncRoute
   '/n/$id': typeof NIdRoute
@@ -158,11 +194,15 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/admin'
     | '/diagnostics'
     | '/settings'
     | '/signin'
+    | '/api/access'
+    | '/api/admin'
     | '/api/config'
     | '/api/correct'
+    | '/api/demo'
     | '/api/health'
     | '/api/sync'
     | '/n/$id'
@@ -175,11 +215,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/admin'
     | '/diagnostics'
     | '/settings'
     | '/signin'
+    | '/api/access'
+    | '/api/admin'
     | '/api/config'
     | '/api/correct'
+    | '/api/demo'
     | '/api/health'
     | '/api/sync'
     | '/n/$id'
@@ -192,11 +236,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/admin'
     | '/diagnostics'
     | '/settings'
     | '/signin'
+    | '/api/access'
+    | '/api/admin'
     | '/api/config'
     | '/api/correct'
+    | '/api/demo'
     | '/api/health'
     | '/api/sync'
     | '/n/$id'
@@ -210,11 +258,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  AdminRoute: typeof AdminRoute
   DiagnosticsRoute: typeof DiagnosticsRoute
   SettingsRoute: typeof SettingsRoute
   SigninRoute: typeof SigninRoute
+  ApiAccessRoute: typeof ApiAccessRoute
+  ApiAdminRoute: typeof ApiAdminRoute
   ApiConfigRoute: typeof ApiConfigRoute
   ApiCorrectRoute: typeof ApiCorrectRoute
+  ApiDemoRoute: typeof ApiDemoRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiSyncRoute: typeof ApiSyncRoute
   NIdRoute: typeof NIdRoute
@@ -239,6 +291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/diagnostics': {
       id: '/diagnostics'
       path: '/diagnostics'
@@ -260,6 +319,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/access': {
+      id: '/api/access'
+      path: '/api/access'
+      fullPath: '/api/access'
+      preLoaderRoute: typeof ApiAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin': {
+      id: '/api/admin'
+      path: '/api/admin'
+      fullPath: '/api/admin'
+      preLoaderRoute: typeof ApiAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/config': {
       id: '/api/config'
       path: '/api/config'
@@ -272,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/api/correct'
       fullPath: '/api/correct'
       preLoaderRoute: typeof ApiCorrectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/demo': {
+      id: '/api/demo'
+      path: '/api/demo'
+      fullPath: '/api/demo'
+      preLoaderRoute: typeof ApiDemoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health': {
@@ -360,11 +440,15 @@ const ApiNotesIdRouteWithChildren = ApiNotesIdRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  AdminRoute: AdminRoute,
   DiagnosticsRoute: DiagnosticsRoute,
   SettingsRoute: SettingsRoute,
   SigninRoute: SigninRoute,
+  ApiAccessRoute: ApiAccessRoute,
+  ApiAdminRoute: ApiAdminRoute,
   ApiConfigRoute: ApiConfigRoute,
   ApiCorrectRoute: ApiCorrectRoute,
+  ApiDemoRoute: ApiDemoRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiSyncRoute: ApiSyncRoute,
   NIdRoute: NIdRoute,

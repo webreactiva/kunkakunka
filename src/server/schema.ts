@@ -78,6 +78,22 @@ export const audioChunk = sqliteTable("audio_chunk", {
   data: blob("data", { mode: "buffer" }).notNull(),
 }, (t) => [primaryKey({ columns: [t.audioId, t.i] })]);
 
+// The closed beta. The administrators are not here: they come from ADMIN_EMAILS
+export const access = sqliteTable("access", {
+  email: text("email").primaryKey(),
+  status: text("status", { enum: ["asked", "in", "out"] }).notNull(),
+  message: text("message").notNull().default(""),
+  locale: text("locale").notNull().default("en"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+/** Counters of the day for people without an account. The key is a code, see limits.ts. */
+export const dailyUse = sqliteTable("daily_use", {
+  key: text("key").notNull(),
+  day: text("day").notNull(),
+  n: integer("n").notNull(),
+}, (t) => [primaryKey({ columns: [t.key, t.day] })]);
+
 export const aiUse = sqliteTable("ai_use", {
   userId: owner(),
   day: text("day").notNull(),

@@ -34,7 +34,10 @@ async function run({ source, asr, encode }: Job) {
   if (!(await track.canDecode())) throw new Failure("format", String(await track.getCodec()));
   const duration = (await input.getDurationFromMetadata().catch(() => null)) || (await track.computeDuration());
 
-  const speech = asr && (await openSpeech(asr));
+  // A few seconds more: a recording that is stopped at the limit goes a little over it
+  const long = !!asr?.maxSeconds && (duration ?? Infinity) > asr.maxSeconds + 5;
+  if (long) send({ type: "too-long" });
+  const speech = asr && !long ? await openSpeech(asr) : null;
   const opus = encode ? await openOpus() : null;
   const peaks = peakMeter();
   let rs: ReturnType<typeof resampler> | null = null, samples = 0, said = 0;

@@ -1,7 +1,7 @@
 import { createAuthClient } from "better-auth/client";
 import { magicLinkClient } from "better-auth/client/plugins";
 import { locale } from "../i18n/index.ts";
-import { codeOf, NetError } from "./net.ts";
+import { call, codeOf, NetError } from "./net.ts";
 import { forget, kv, notes, user } from "./store.ts";
 import { client as queries } from "./query.ts";
 import { adopt, isPending } from "./sync.ts";
@@ -14,9 +14,8 @@ const check = <T extends Result>(r: T): T => {
 };
 const guard = async <T,>(p: Promise<T>) => { try { return await p; } catch (e) { throw e instanceof NetError ? e : new NetError("network"); } };
 
-export async function requestLink(email: string) {
-  check(await guard(client.signIn.magicLink({ email, metadata: { locale: locale.get() } })));
-}
+/** Asks for access. With access already, what comes back by email is a link. */
+export const askAccess = (json: { email: string; message: string }) => call("/api/access", { method: "POST", json: { ...json, locale: locale.get() } });
 
 /** Takes the link of the email or just its token. */
 export async function signInWith(link: string) {
@@ -39,6 +38,7 @@ export async function refreshUser() {
   await kv.set("user", next);
   user.set(next);
   await adopt(next);
+  void queries.invalidateQueries({ queryKey: ["config"] });
   await queries.invalidateQueries({ queryKey: ["sync"] });
 }
 
@@ -53,6 +53,8 @@ async function clearUser() {
   }
   user.set(null);
   queries.removeQueries({ queryKey: ["sync"] });
+  queries.removeQueries({ queryKey: ["admin"] });
+  void queries.invalidateQueries({ queryKey: ["config"] });
 }
 export async function signOut() {
   const r = await guard(client.signOut());

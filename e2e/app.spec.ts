@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const SPEECH = "e2e/speech.wav";
 const words = (p: Page) => p.locator(".transcript");
@@ -12,17 +12,42 @@ const transcribe = async (p: Page) => {
   await p.getByRole("button", { name: /^(Download and transcribe|Transcribe)$/ }).click();
   await expect(words(p)).toContainText("your country", { timeout: 40_000 });
 };
-async function signIn(p: Page, email: string) {
+const linkFor = async (email: string, nth = 1) => {
+  const all = () => readFileSync("test-results/server/log.txt", "utf8").split("\n").filter((l) => l.includes(` ${email}: `));
+  await expect.poll(() => all().length).toBeGreaterThanOrEqual(nth);
+  return all().at(-1)!.match(/http\S+/)![0];
+};
+const links = (email: string) => readFileSync("test-results/server/log.txt", "utf8").split(` ${email}: `).length - 1;
+async function askAccess(p: Page, email: string) {
   await p.goto("/signin");
   await p.getByLabel("Email").fill(email);
-  await p.getByRole("button", { name: "Email me a link" }).click();
+  await p.getByRole("button", { name: "Send", exact: true }).click();
   await expect(p.getByText("a link is on its way")).toBeVisible();
-  const link = readFileSync("test-results/server/log.txt", "utf8").split("\n").findLast((l) => l.includes(email))!.match(/http\S+/)![0];
+}
+/** For someone who already has access. */
+async function signIn(p: Page, email: string) {
+  const before = links(email);
+  await askAccess(p, email);
+  const link = await linkFor(email, before + 1);
   // As in the installed app: the link is pasted
   await p.getByLabel("Link from the email").fill(link);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(p).toHaveURL("/");
 }
+async function asAdmin(browser: Browser) {
+  const p = await (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": address() } })).newPage();
+  await signIn(p, "admin@example.com");
+  return p;
+}
+async function giveAccess(browser: Browser, email: string) {
+  const p = await asAdmin(browser);
+  expect((await p.request.put("/api/admin", { data: { email, do: "invite" } })).status()).toBe(200);
+  await p.context().close();
+}
+// Each test comes from another address: the real limits of the demo are on
+const address = () => `203.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+test.beforeEach(({ context }) => context.setExtraHTTPHeaders({ "x-forwarded-for": address() }));
+
 const saved = (p: Page) => expect(p.locator(".sync")).toContainText("Everything is saved", { timeout: 15_000 });
 
 test("opens a file, transcribes it, corrects it and exports it", async ({ page }) => {
@@ -125,6 +150,7 @@ test("notes and audio reach the other device, and conflicts lose nothing", async
   const ana = `ana${info.repeatEachIndex}-${info.retry}@example.com`;
   await open(page);
   await transcribe(page);
+  await giveAccess(browser, ana);
   await signIn(page, ana);
   await saved(page);
 
@@ -166,16 +192,103 @@ test("notes and audio reach the other device, and conflicts lose nothing", async
   await other.context().close();
 });
 
-test("a link works only once", async ({ page }) => {
+test("a link works only once", async ({ page, browser }) => {
+  await giveAccess(browser, "eva@example.com");
   await signIn(page, "eva@example.com");
-  const link = readFileSync("test-results/server/log.txt", "utf8").split("\n").findLast((l) => l.includes("eva@example.com"))!.match(/http\S+/)![0];
+  const link = await linkFor("eva@example.com");
   await page.goto(link);
   await expect(page.getByRole("alert")).toContainText("expired");
 });
 
 test("without a session the API gives nothing", async ({ request }) => {
-  for (const [m, u] of [["get", "/api/sync"], ["put", "/api/notes/note-0000-1"], ["get", "/api/audio/audio-0001"], ["post", "/api/correct"]] as const)
+  for (const [m, u] of [["get", "/api/sync"], ["put", "/api/notes/note-0000-1"], ["get", "/api/audio/audio-0001"], ["post", "/api/correct"], ["get", "/api/admin"], ["put", "/api/admin"]] as const)
     expect((await request[m](u)).status()).toBe(401);
+});
+
+test("the demo transcribes three times a day, and exports", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator(".sync")).toContainText("3 of 3");
+  await open(page);
+  for (const left of [2, 1, 0]) {
+    if (left < 2) {
+      page.once("dialog", (d) => d.accept());
+      await page.locator("summary").click();
+      await page.getByRole("button", { name: "Transcribe again" }).click();
+    }
+    await transcribe(page);
+    await expect(page.locator(".sync")).toContainText(`${left} of 3`);
+  }
+  await page.locator("summary").click();
+  // It would delete the text without being able to make it again
+  await expect(page.getByRole("button", { name: "Transcribe again" })).toHaveCount(0);
+  const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download .txt" }).click()]);
+  expect(readFileSync(await d.path(), "utf8")).toContain("your country");
+  // Clearing the browser does not give more: the server counts too
+  await page.evaluate(() => localStorage.clear());
+  await open(page);
+  await expect(page.getByText("You have used today's 3 transcriptions.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Transcribe", exact: true })).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "Ask for access" }).click();
+  await expect(page.getByRole("heading", { name: "Access to the full service" })).toBeVisible();
+  // Nobody can choose the address they are counted with
+  const from = address(), take = (fake: number) => request.post("/api/demo", { headers: { "x-forwarded-for": `198.51.100.${fake}, ${from}` } });
+  expect([(await take(1)).status(), (await take(2)).status(), (await take(3)).status(), (await take(4)).status()]).toEqual([200, 200, 200, 429]);
+});
+
+test("the demo keeps an audio of more than 15 minutes, but does not transcribe it", async ({ page }) => {
+  const seconds = 16 * 60, rate = 8000, wav = Buffer.alloc(44 + seconds * rate);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + seconds * rate, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(seconds * rate, 40); wav.fill(128, 44);
+  await open(page);
+  await transcribe(page);
+  // With the model here it would start by itself
+  await page.locator("input[type=file]").first().setInputFiles({ name: "long.wav", mimeType: "audio/wav", buffer: wav });
+  await expect(page.getByText("The demo transcribes up to 15 minutes.")).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator(".note .meta")).toContainText("16:00");
+  await expect(page.locator(".sync")).toContainText("2 of 3");
+});
+
+test("the demo stops a recording at the limit, and keeps it", async ({ page }) => {
+  await page.route("/api/config", (r) => r.fulfill({ json: { ai: false, maxAudioBytes: 1e8, admin: false, demo: { minutes: 0.05, perDay: 3, left: 3 } } }));
+  await page.goto("/");
+  await expect(page.getByText("up to 0.05 minutes")).toBeVisible();
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByText("What you recorded is saved")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".note .meta")).toContainText("0:03");
+  await expect(page.locator(".list li")).toHaveCount(1);
+});
+
+test("closed beta: someone asks, the administrator lets them in and can close it", async ({ page, browser }) => {
+  const bea = "bea@example.com";
+  await askAccess(page, bea);
+  const boss = await asAdmin(browser);
+  await boss.goto("/settings");
+  await boss.getByRole("link", { name: "Manage access" }).click();
+  const row = boss.getByRole("listitem").filter({ hasText: bea });
+  await expect(boss.getByRole("region", { name: "Requests" })).toContainText(bea);
+  expect(links(bea)).toBe(0);
+  await row.getByRole("button", { name: "Give access" }).click();
+  await expect(boss.getByRole("region", { name: "With access" })).toContainText(bea);
+  await page.goto(await linkFor(bea));
+  await expect(page).toHaveURL("/");
+  await saved(page);
+  // Without being an administrator there is nothing to manage
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Manage access" })).toHaveCount(0);
+  expect((await page.request.get("/api/admin")).status()).toBe(403);
+  // A link that was sent before closing does not open either
+  await row.getByRole("button", { name: "Send another link" }).click();
+  const late = await linkFor(bea, 2);
+  boss.on("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Close access" }).click();
+  await expect(boss.getByRole("region", { name: "Access closed" })).toContainText(bea);
+  expect((await page.request.get("/api/sync")).status()).toBe(401);
+  await page.goto(late);
+  await expect(page.getByRole("alert")).toContainText("expired");
+  // And the door of Better Auth is shut
+  expect((await page.request.post("/api/auth/sign-in/magic-link", { data: { email: "admin@example.com" } })).status()).toBe(404);
+  await boss.context().close();
 });
 
 test.describe("languages", () => {

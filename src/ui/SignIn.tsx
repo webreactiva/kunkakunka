@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Mail } from "pixelarticons/react";
 import { useEffect, useRef } from "react";
 import { errorText, useI18n } from "../i18n/index.ts";
-import { requestLink, signInWith } from "../lib/account.ts";
+import { askAccess, signInWith } from "../lib/account.ts";
 import { codeOf } from "../lib/net.ts";
 import { Back } from "./NotePage.tsx";
 
@@ -15,8 +15,8 @@ export function SignIn({ token }: { token?: string }) {
     onSuccess: () => navigate({ to: "/", replace: true }),
     onError: () => navigate({ to: "/signin", replace: true }),
   });
-  const ask = useMutation({ mutationFn: requestLink, networkMode: "always" });
-  const email = useForm({ defaultValues: { email: "" }, onSubmit: ({ value }) => ask.mutateAsync(value.email).catch(() => {}) });
+  const ask = useMutation({ mutationFn: askAccess, networkMode: "always" });
+  const email = useForm({ defaultValues: { email: "", message: "" }, onSubmit: ({ value }) => ask.mutateAsync(value).catch(() => {}) });
   const paste = useForm({ defaultValues: { link: "" }, onSubmit: ({ value }) => enter.mutateAsync(value.link).catch(() => {}) });
   useEffect(() => { if (token && !used.current) { used.current = true; enter.mutate(token); } }, [token]);
 
@@ -25,16 +25,18 @@ export function SignIn({ token }: { token?: string }) {
   return (
     <section className="page">
       <Back />
-      <h1>{t.signIn}</h1>
-      <p>{t.signInWhy}</p>
+      <h1>{t.accessTitle}</h1>
+      <p>{t.accessWhy}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <form onSubmit={(e) => { e.preventDefault(); enter.reset(); void email.handleSubmit(); }}>
-        <email.Field name="email" children={(f) => <label>{t.email}<input type="email" required autoComplete="email" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></label>} />
-        <button className="main" disabled={ask.isPending}><Mail />{t.sendLink}</button>
+        <email.Field name="email" children={(f) => <label>{t.email}<input type="email" required maxLength={200} autoComplete="email" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></label>} />
+        <email.Field name="message" children={(f) => <label>{t.accessMessage}<textarea rows={3} maxLength={1000} value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></label>} />
+        <button className="main" disabled={ask.isPending}><Mail />{t.sendRequest}</button>
+        <p className="hint">{t.accessPrivacy}</p>
       </form>
       {ask.isSuccess && (
         <>
-          <p role="status">{t.linkSent(ask.variables)}</p>
+          <p role="status">{t.linkSent(ask.variables.email)}</p>
           <form onSubmit={(e) => { e.preventDefault(); void paste.handleSubmit(); }}>
             <p className="hint">{t.pasteLink}</p>
             <paste.Field name="link" children={(f) => <label>{t.pasteLabel}<input required value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} autoComplete="off" /></label>} />

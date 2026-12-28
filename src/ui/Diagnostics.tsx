@@ -1,10 +1,12 @@
 import { canDecodeAudio, canEncodeAudio } from "mediabunny";
 import { useQuery } from "@tanstack/react-query";
+import { useSelector } from "@tanstack/react-store";
 import { useState } from "react";
 import { canThread, hasRelaxedSimd } from "../engine/assets.ts";
 import { BEAM, threads } from "../engine/jobs.ts";
 import type { EngineEvent, Job } from "../engine/protocol.ts";
 import { useI18n } from "../i18n/index.ts";
+import { user } from "../lib/store.ts";
 import { toast } from "../lib/toast.ts";
 import { Back } from "./NotePage.tsx";
 
@@ -12,7 +14,7 @@ const CODECS = [["mp3", "mp3"], ["aac", "m4a, mp4, mov"], ["opus", "ogg, webm (W
 
 /** Phase 0 of the plan, on the device in your hand: what it supports and how fast it goes. */
 export function Diagnostics() {
-  const { t, locale } = useI18n(), [log, setLog] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const { t, locale } = useI18n(), u = useSelector(user), [log, setLog] = useState<string[]>([]), [busy, setBusy] = useState(false);
   const { data: rows = [] } = useQuery({
     queryKey: ["device", locale], networkMode: "always",
     queryFn: async () => {
@@ -45,7 +47,7 @@ export function Diagnostics() {
       if (e.type === "error") finish(`${e.code}: ${e.detail}`);
       if (e.type === "done") finish(`${e.duration.toFixed(1)} s of audio in ${(e.ms / 1000).toFixed(1)} s, ${ready}, compressed ${e.audio ? `${Math.round(e.audio.size / 1000)} kB` : "no"}. "${text}"`);
     };
-    w.postMessage({ type: "start", source, encode: true, asr: { lang: "auto", threads: threads(), beam: BEAM } } satisfies Job);
+    w.postMessage({ type: "start", source, encode: true, asr: { lang: "auto", threads: threads(), beam: BEAM, maxSeconds: 0 } } satisfies Job);
   });
 
   const report = [...rows.map(([k, v]) => `${k}: ${v}`), ...log].join("\n");
@@ -56,7 +58,8 @@ export function Diagnostics() {
       <p>{t.diagIntro}</p>
       <div className="row">
         <button className="main" disabled={busy} onClick={async () => test(await (await fetch("/sample.webm")).blob(), "sample")}>{busy ? t.diagRunning : t.diagRun}</button>
-        <label className="button">{t.diagFile}<input type="file" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void test(f, f.name); e.target.value = ""; }} /></label>
+        {/* In the demo, only the sample: a file here would not be counted */}
+        {u && <label className="button">{t.diagFile}<input type="file" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void test(f, f.name); e.target.value = ""; }} /></label>}
         <button onClick={() => void navigator.clipboard.writeText(report).then(() => toast(t.copied))}>{t.diagCopy}</button>
       </div>
       <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>

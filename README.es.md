@@ -2,7 +2,7 @@
 
 Notas de voz que se transcriben en tu dispositivo. [In English](README.md).
 
-Graba una nota o abre un audio o un vídeo. El texto se saca dentro del navegador con [tinyasr](https://github.com/dkaraush/tinyasr): ningún servidor oye tu audio para transcribirlo. Lo corriges oyendo cada palabra. Si quieres, entras en tu cuenta y tus notas aparecen en tus otros dispositivos.
+Graba una nota o abre un audio o un vídeo. El texto se saca dentro del navegador con [tinyasr](https://github.com/dkaraush/tinyasr): ningún servidor oye tu audio para transcribirlo. Lo corriges oyendo cada palabra. Sin cuenta es una demo: 3 transcripciones al día, de hasta 15 minutos. Con cuenta, que se pide mientras está en beta cerrada, no hay esos límites y tus notas aparecen en tus otros dispositivos.
 
 Es una PWA que se instala, funciona sin conexión y está en inglés, con el español como opción. Transcribe español, inglés, italiano y portugués.
 
@@ -22,7 +22,7 @@ La referencia es otra transcripción automática: el WER sirve para comparar, no
 
 ## Dónde están tus cosas
 
-- Sin cuenta, todo se queda en el navegador.
+- Sin cuenta, tus notas se quedan en el navegador. Para contar la demo, el servidor guarda un código sacado de la IP, no la IP, hasta que cuenta el día siguiente.
 - Con cuenta, el texto y una copia comprimida del audio (Opus, unos 11 MB por hora) se guardan en la base de datos del servidor. No van cifrados de extremo a extremo: quien gestiona el servidor puede leerlos.
 - La corrección con IA es opcional. Envía el texto de una nota, nunca el audio, y solo cuando lo pides. Revisas cada cambio.
 - Sin analítica. Una política de seguridad impide que la página hable con ningún otro servidor.
@@ -37,6 +37,8 @@ pnpm dev
 ```
 
 Se abre en <http://localhost:3000>. La primera vez baja el modelo de tinyasr (42 MB) y comprueba su hash. Sin servidor de correo, los enlaces de acceso salen en la terminal.
+
+Para entrar la primera vez, pon tu correo en `ADMIN_EMAILS`, abre `/signin` y escríbelo: te llega el enlace. En Ajustes, «Gestionar el acceso» enseña quién lo ha pedido y deja invitar a otros.
 
 Docker, los ajustes y cómo contribuir están en el [README en inglés](README.md#run-it), y cada variable, en [`.env.example`](.env.example). Para usar Turso basta con cambiar `DATABASE_URL` por `libsql://…` y poner `DATABASE_AUTH_TOKEN`; los datos que ya tengas no se mueven solos.
 

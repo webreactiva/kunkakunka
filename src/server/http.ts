@@ -1,5 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 import type { ApiError } from "../../shared/api.ts";
+import { isAdmin } from "./access.ts";
 import { auth } from "./auth.ts";
 
 export class HttpError extends Error {
@@ -11,18 +12,27 @@ export class HttpError extends Error {
 export const json = (body: unknown, status = 200) => Response.json(body ?? null, { status, headers: { "cache-control": "no-store" } });
 
 /** Errors as JSON, with a code the screens know how to explain. */
-const errors = createMiddleware().server(async ({ next }) => {
+export const errors = createMiddleware().server(async ({ next }) => {
   try { return await next(); } catch (e) {
     if (e instanceof HttpError) return json({ error: e.code }, e.status);
     console.error(e);
     return json({ error: "server" }, 500);
   }
 });
+export async function who(request: Request) {
+  const s = await (await auth()).api.getSession({ headers: request.headers });
+  return s && { id: s.user.id, admin: isAdmin(s.user.email) };
+}
 /** For signed-in users only. The handlers get their `userId`. */
 export const signedIn = createMiddleware().middleware([errors]).server(async ({ next, request }) => {
-  const s = await (await auth()).api.getSession({ headers: request.headers });
-  if (!s) throw new HttpError(401, "unauthorized");
-  return next({ context: { userId: s.user.id } });
+  const u = await who(request);
+  if (!u) throw new HttpError(401, "unauthorized");
+  return next({ context: { userId: u.id } });
+});
+export const admin = createMiddleware().middleware([errors]).server(async ({ next, request }) => {
+  const u = await who(request);
+  if (!u?.admin) throw new HttpError(u ? 403 : 401, u ? "not-allowed" : "unauthorized");
+  return next();
 });
 
 /** The body, never reading more than the limit. */

@@ -2,7 +2,7 @@
 
 Voice notes, transcribed on your own device. [En español](README.es.md).
 
-Record a note or open an audio or video file. The text is made inside the browser with [tinyasr](https://github.com/dkaraush/tinyasr): no server hears your audio to transcribe it. Correct it while you listen to each word. If you want, sign in and your notes follow you to your other devices.
+Record a note or open an audio or video file. The text is made inside the browser with [tinyasr](https://github.com/dkaraush/tinyasr): no server hears your audio to transcribe it. Correct it while you listen to each word. Without an account it is a demo: 3 transcriptions a day, up to 15 minutes each. With an account, which you ask for while it is a closed beta, there are no such limits and your notes follow you to your other devices.
 
 It is an installable PWA, works offline, and is in English, with Spanish as an option. It transcribes English, Spanish, Italian and Portuguese.
 
@@ -22,7 +22,7 @@ The reference is another automatic transcript, so the WER is good for comparing,
 
 ## Where your things are
 
-- Without an account, everything stays in the browser.
+- Without an account, your notes stay in the browser. To count the demo, the server keeps a code made from the IP address, not the address, until it counts the next day.
 - With an account, the text and a compressed copy of the audio (Opus, about 11 MB an hour) are stored in the server's database. They are not end-to-end encrypted: whoever runs the server can read them.
 - AI correction is optional. It sends the text of one note, never the audio, and only when you ask. You review each change.
 - No analytics. A content security policy keeps the page from talking to any other server.
@@ -60,8 +60,15 @@ Copy `.env.example` to `.env`. The ones that matter:
 | `BETTER_AUTH_SECRET` | Required in production: `openssl rand -base64 32` |
 | `DATABASE_URL` | `file:./data/kunkakunka.db`, or `libsql://…` to use Turso, with `DATABASE_AUTH_TOKEN`. The audio is in the database too, so nothing else changes. Changing the address does not move existing data |
 | `SMTP_URL`, `MAIL_FROM` | To email the sign-in links |
-| `ALLOWED_EMAILS` | Who can sign in. Empty: anyone |
+| `ADMIN_EMAILS` | Who lets people in, at `/admin`. **Without it nobody can come in**, unless they are in `ALLOWED_EMAILS` |
+| `ALLOWED_EMAILS` | Who can always sign in, without asking |
+| `DEMO_PER_DAY`, `DEMO_MINUTES` | Limits without an account: 3 transcriptions a day per IP address, 15 minutes each. 0 is no limit. They are counted, not enforced: the transcription runs in the visitor's browser |
+| `CLIENT_IP_HEADER` | Only with two proxies, for example `cf-connecting-ip` with Cloudflare |
 | `AI_API_KEY`, `AI_MODEL` | Turns on AI correction. OpenRouter and GPT Luna by default; any OpenAI-compatible API works |
+
+### Come in for the first time
+
+Put your address in `ADMIN_EMAILS`, open `/signin` and write it. The link arrives by email, or in the server log if there is no `SMTP_URL`. Then, in Settings, "Manage access" shows who has asked and lets you invite others.
 
 ## Contribute
 

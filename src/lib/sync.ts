@@ -3,6 +3,7 @@ import { CHUNK, type Config, type PutAudio, type PutNote, type SyncedNote, type 
 import { debounce } from "@tanstack/react-pacer";
 import { queryOptions } from "@tanstack/react-query";
 import { messages } from "../i18n/index.ts";
+import { learnDemo } from "./demo.ts";
 import { call, NetError } from "./net.ts";
 import { client } from "./query.ts";
 import { edit, forget, kv, localAudio, notes, save, setAudio, user, type Note, type User } from "./store.ts";
@@ -119,7 +120,7 @@ export const syncQuery = (u: User | null) => queryOptions({
   queryKey: ["sync", u?.id], enabled: !!u, queryFn: async () => { await sync(); return Date.now(); },
   retry: false, staleTime: 0, refetchInterval: 60_000, refetchOnWindowFocus: "always", refetchOnReconnect: "always",
 });
-export const configQuery = queryOptions({ queryKey: ["config"], queryFn: async () => (await call<Config>("/api/config")).body, staleTime: Infinity });
+export const configQuery = queryOptions({ queryKey: ["config"], queryFn: async () => { const { body } = await call<Config>("/api/config"); learnDemo(body.demo); return body; }, staleTime: 5 * 60_000 });
 
 const soon = debounce(() => void client.invalidateQueries({ queryKey: ["sync"] }), { wait: 1500 });
 export const syncAfterChanges = () => notes.subscribeChanges((changes) => { if (changes.some((c) => c.type !== "delete" && isPending(c.value))) soon(); });

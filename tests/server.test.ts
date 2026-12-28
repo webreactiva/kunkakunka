@@ -5,11 +5,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CHUNK, type NoteData } from "../shared/api.ts";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`;
-process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_LIMIT = "2";
+process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_LIMIT = "2"; process.env.BASE_URL = "http://localhost:3000"; process.env.ADMIN_EMAILS = "Admin@example.com";
 const N = await import("../src/server/notes.ts");
 const { correct } = await import("../src/server/correct.ts");
 const { database } = await import("../src/server/db.ts");
-const { user, audioChunk, note } = await import("../src/server/schema.ts");
+const { ask, decide, mayEnter, people } = await import("../src/server/access.ts");
+const { clientIp, demoLeft, takeDemo } = await import("../src/server/limits.ts");
+const { user, audioChunk, note, dailyUse } = await import("../src/server/schema.ts");
 
 const data = (title: string): NoteData => ({ title, createdAt: 1, updatedAt: 2, duration: 3.5, lang: "es", peaks: [1, 2], paragraphs: [[["hola", 0, 1]]] });
 const A = "user-a", B = "user-b", id = (n: number) => `note-0000-${n}`;
@@ -110,6 +112,46 @@ describe("AI", () => {
     await correct(A, { paragraphs: ["x"], lang: null, glossary: "" });
     await expect(correct(A, { paragraphs: ["x"], lang: null, glossary: "" })).rejects.toEqual(status(429));
     vi.unstubAllGlobals();
+  });
+});
+
+describe("without an account", () => {
+  const from = (ip: string) => clientIp(new Request("http://x", { headers: { "x-kunka-ip": ip } }));
+  it("counts the demo by address, and does not store it", async () => {
+    for (const left of [2, 1, 0]) expect(await takeDemo("203.0.113.7")).toEqual({ minutes: 15, perDay: 3, left });
+    await expect(takeDemo("203.0.113.7")).rejects.toEqual(status(429));
+    expect((await demoLeft("203.0.113.7")).left).toBe(0);
+    expect((await demoLeft("203.0.113.8")).left).toBe(3);
+    expect(JSON.stringify(await (await database()).select().from(dailyUse))).not.toContain("203.0");
+  });
+  it("starts again the next day, and forgets the one before", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 86_400_000 });
+    expect((await takeDemo("203.0.113.7")).left).toBe(2);
+    expect(await (await database()).$count(dailyUse)).toBe(1);
+    vi.useRealTimers();
+  });
+  it("a home with IPv6 is one address", () => {
+    expect(from("2001:db8:1:2:aaaa::1")).toBe(from("2001:db8:1:2:bbbb:cccc:dddd:2"));
+    expect(from("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(from("2001:db8:1:3::1")).not.toBe(from("2001:db8:1:2::1"));
+  });
+  it("asking gives no access: an administrator does, and takes it away", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {}), e = "leo@example.com";
+    await ask({ email: e, locale: "es", message: "clases" }, "203.0.113.9");
+    await vi.waitFor(async () => expect(await people()).toMatchObject([{ email: e, status: "asked", message: "clases", entered: false }]));
+    expect([await mayEnter(e), await mayEnter("admin@example.com"), await mayEnter("x@example.com")]).toEqual([false, true, false]);
+    await decide({ email: e, do: "invite" });
+    expect(await mayEnter(e)).toBe(true);
+    expect(log.mock.calls.flat().join()).toContain(`${e}: http://localhost:3000/signin?token=`);
+    await expect(decide({ email: e, do: "forget" })).rejects.toEqual(status(409));
+    await decide({ email: e, do: "close" });
+    expect(await mayEnter(e)).toBe(false);
+    for (let i = 0; i < 4; i++) await ask({ email: e, locale: "es", message: "" }, "203.0.113.9");
+    await expect(ask({ email: e, locale: "es", message: "" }, "203.0.113.9")).rejects.toEqual(status(429));
+    expect((await people())[0].status).toBe("out");
+    await decide({ email: e, do: "forget" });
+    expect(await people()).toEqual([]);
+    log.mockRestore();
   });
 });
 

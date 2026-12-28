@@ -30,7 +30,7 @@ export function AiPanel({ n, onChange, onUndo, onClose }: { n: Note; onChange: (
   const chosen = found?.filter((_, i) => !off.has(i)) ?? [];
   return (
     <Dialog title={t.aiTitle} onClose={onClose}>
-      {!u ? <p>{t.aiNeedsAccount} <Link to="/signin">{t.signIn}</Link></p>
+      {!u ? <p>{t.aiNeedsAccount} <Link to="/signin">{t.askAccess}</Link></p>
         : c && !c.ai ? <p>{errorText("ai-off")}</p>
         : !found ? (
           <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }}>

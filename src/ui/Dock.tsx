@@ -5,6 +5,7 @@ import { Check, FolderPlus, Mic, Pause, Play, Trash } from "pixelarticons/react"
 import { useRef } from "react";
 import { processNew } from "../engine/jobs.ts";
 import { errorText, messages, useI18n } from "../i18n/index.ts";
+import { demo, maxSeconds } from "../lib/demo.ts";
 import { clock } from "../lib/format.ts";
 import { KEYS } from "../lib/keys.ts";
 import { BARS, pauseRecording, recorder, resumeRecording, startRecording, stopRecording } from "../lib/recorder.ts";
@@ -23,7 +24,11 @@ export function Dock({ onFiles }: { onFiles: (f: Iterable<File>) => void }) {
       await processNew(id);
     } catch (e) { console.error(e); toast(errorText("storage")); }
   };
-  const start = () => startRecording(finish).catch((e: Error) => toast(e.message === "micMissing" ? messages().micMissing : messages().micDenied));
+  const cut = () => {
+    if (maxSeconds() && recorder.get().seconds > maxSeconds() - 2) toast(messages().demoCut(demo.get().minutes));
+    void finish();
+  };
+  const start = () => startRecording(cut, maxSeconds()).catch((e: Error) => toast(e.message === "micMissing" ? messages().micMissing : messages().micDenied));
   const live = r.phase === "on" || r.phase === "paused";
   useHotkey(KEYS.record, () => void (live ? finish() : start()));
 

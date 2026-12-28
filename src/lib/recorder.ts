@@ -11,7 +11,8 @@ const MIMES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 export const BARS = 84;
 let session: { stop(keep: boolean): Promise<Blob | null>; pause(): void; resume(): void; startedAt: number; id: string; unlock(): void } | null = null;
 
-export async function startRecording(onCut: () => void) {
+/** `onCut`: it ends by itself, because of a call or because it reached `max` seconds (0: no limit). */
+export async function startRecording(onCut: () => void, max = 0) {
   if (recorder.get().phase !== "off") return;
   recorder.set({ ...OFF, phase: "starting" });
   let stream: MediaStream;
@@ -43,6 +44,7 @@ export async function startRecording(onCut: () => void) {
   const seconds = () => before + (rec.state === "recording" ? (performance.now() - since) / 1000 : 0);
   const tick = setInterval(() => {
     if (rec.state !== "recording") return;
+    if (max && seconds() >= max) return onCut();
     an.getFloatTimeDomainData(buf);
     const rms = Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length);
     recorder.set({ phase: "on", seconds: seconds(), levels: [...recorder.get().levels, Math.max(0, Math.min(100, Math.round(1.7 * (20 * Math.log10(rms + 1e-9) + 60))))].slice(-BARS) });

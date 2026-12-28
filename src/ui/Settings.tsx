@@ -6,12 +6,12 @@ import { clearDevice, deleteAccount, pendingCount, signOut } from "../lib/accoun
 import { codeOf } from "../lib/net.ts";
 import { useSelector } from "@tanstack/react-store";
 import { user } from "../lib/store.ts";
-import { sync } from "../lib/sync.ts";
+import { configQuery, sync } from "../lib/sync.ts";
 import { toast } from "../lib/toast.ts";
 import { Back } from "./NotePage.tsx";
 
 export function Settings() {
-  const { t, locale } = useI18n(), u = useSelector(user);
+  const { t, locale } = useI18n(), u = useSelector(user), { data: config } = useQuery(configQuery);
   const space = useQuery({ queryKey: ["space"], queryFn: async () => (await navigator.storage?.estimate())?.usage ?? 0, networkMode: "always", staleTime: 0 });
   const act = useMutation({
     networkMode: "always",
@@ -35,6 +35,7 @@ export function Settings() {
       {u ? (
         <>
           <p>{t.signedInAs(u.email)}</p>
+          {config?.admin && <p><Link className="button" to="/admin">{t.adminTitle}</Link></p>}
           <p className="hint">{t.signOutNote}</p>
           <div className="row">
             <button disabled={busy} onClick={() => run(async () => {
@@ -45,7 +46,7 @@ export function Settings() {
             <button className="danger" disabled={busy} onClick={() => { if (confirm(t.deleteAccountAsk)) void run(deleteAccount, t.accountDeleted); }}>{t.deleteAccount}</button>
           </div>
         </>
-      ) : <><p>{t.signInWhy}</p><p><Link className="button" to="/signin">{t.signIn}</Link></p></>}
+      ) : <><p>{t.accessWhy}</p><p><Link className="button" to="/signin">{t.askAccess}</Link></p></>}
 
       <h2>{t.storage}</h2>
       {used !== undefined && <p>{t.storageUsed((used / 1e6).toLocaleString(locale, { maximumFractionDigits: 0 }))}</p>}

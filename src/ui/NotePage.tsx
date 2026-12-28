@@ -1,16 +1,17 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useHotkey, useFormatForAria } from "@tanstack/react-hotkeys";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Download, MoreHorizontal, Reload, RobotFace, Search, Trash, Undo } from "pixelarticons/react";
+import { ArrowLeft, Copy, Download, Lock, MoreHorizontal, Reload, RobotFace, Search, Trash, Undo } from "pixelarticons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainText, toSrt, type Paragraph } from "../../shared/transcript.ts";
 import { cancel, jobs, transcribe, type JobState } from "../engine/jobs.ts";
 import { SPEECH_LANGS, type SpeechLang } from "../engine/protocol.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
+import { demo } from "../lib/demo.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
 import { useSelector } from "@tanstack/react-store";
 import { KEYS } from "../lib/keys.ts";
-import { edit, localAudio, notes, remove, type Note } from "../lib/store.ts";
+import { edit, localAudio, notes, remove, user, type Note } from "../lib/store.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
@@ -151,13 +152,21 @@ function DeleteButton({ n, onDone }: { n: Note; onDone: () => void }) {
   const { t } = useI18n();
   return <button className="danger" onClick={() => { if (confirm(t.deleteNoteAsk)) { cancel(n.id); void remove(n.id); onDone(); } }}><Trash />{t.deleteNote}</button>;
 }
+/** What the demo lets do with this note. With an account there are no limits. */
+function useLimits(n: Note) {
+  const u = useSelector(user), d = useSelector(demo);
+  return { ...d, demo: !u, long: !u && d.minutes > 0 && n.duration > d.minutes * 60 + 5, spent: !u && d.perDay > 0 && !d.left };
+}
 function Again({ n }: { n: Note }) {
-  const { t } = useI18n();
+  const { t } = useI18n(), d = useLimits(n);
+  // It would delete the text without being able to make it again
+  if (d.long || d.spent) return null;
   return <button onClick={() => { if (confirm(t.transcribeAgainAsk)) void edit(n.id, { paragraphs: null }); }}><Reload />{t.transcribeAgain}</button>;
 }
 
 function Ask({ n }: { n: Note }) {
-  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), have = useModel();
+  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), have = useModel(), d = useLimits(n);
+  if (d.long || d.spent) return <div className="notice"><Lock /><p><strong>{d.long ? t.demoLong(d.minutes) : t.demoSpent(d.perDay)}</strong> {d.long ? t.demoLongWhy : t.demoSpentWhy} <Link to="/signin">{t.askAccess}</Link></p></div>;
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); transcribe(n.id, lang); }}>
       <label>{t.spokenLang}
@@ -168,7 +177,7 @@ function Ask({ n }: { n: Note }) {
       </label>
       {have === false && <div className="notice"><Download /><p><strong>{t.modelTitle(MODEL_MB)}</strong> {t.modelWhy}</p></div>}
       <button className="main" disabled={have === undefined}>{have === false ? t.downloadAndTranscribe : t.transcribe}</button>
-      <p className="hint">{t.privacyLine}</p>
+      <p className="hint">{t.privacyLine}{d.demo && d.perDay > 0 && ` ${t.demoLeft(d.left, d.perDay)}`}</p>
     </form>
   );
 }

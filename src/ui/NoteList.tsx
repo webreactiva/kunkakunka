@@ -9,6 +9,7 @@ import { useMemo, useRef, useState } from "react";
 import { plainText } from "../../shared/transcript.ts";
 import { jobs } from "../engine/jobs.ts";
 import { useI18n } from "../i18n/index.ts";
+import { demo } from "../lib/demo.ts";
 import { clock, day } from "../lib/format.ts";
 import { KEYS } from "../lib/keys.ts";
 import { notes, user, type Note } from "../lib/store.ts";
@@ -32,7 +33,7 @@ const root = getRouteApi("__root__");
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function NoteList() {
-  const { t } = useI18n(), list = useNotes(), aria = useFormatForAria(), have = useModel();
+  const { t } = useI18n(), list = useNotes(), aria = useFormatForAria(), have = useModel(), u = useSelector(user), d = useSelector(demo);
   // The search is in the address: it survives a reload, and opening a note and coming back
   const { q = "" } = root.useSearch(), navigate = useNavigate(), [typed, setTyped] = useState(q), box = useRef<HTMLInputElement>(null);
   const look = useDebouncedCallback((v: string) => void navigate({ to: ".", search: (s) => ({ ...s, q: v || undefined }), replace: true }), { wait: 150 });
@@ -42,7 +43,7 @@ export function NoteList() {
     return w ? list.filter((n) => plain(`${n.title} ${n.paragraphs ? plainText(n.paragraphs) : ""}`).includes(w)) : list;
   }, [list, q]);
 
-  if (!list.length) return <div className="empty"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p>{have === false && <p>{t.emptyModel(MODEL_MB)}</p>}</div>;
+  if (!list.length) return <div className="empty"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p>{!u && (d.perDay > 0 || d.minutes > 0) && <p>{t.demoIs(d.perDay, d.minutes)}</p>}{have === false && <p>{t.emptyModel(MODEL_MB)}</p>}</div>;
   return (
     <>
       <div className="search">

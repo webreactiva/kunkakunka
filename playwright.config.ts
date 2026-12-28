@@ -7,5 +7,5 @@ export default defineConfig({
   },
   // A database of its own, and the sign-in links in a file, where the tests read them
   webServer: { command: "rm -rf test-results/server && mkdir -p test-results/server && node serve.mjs > test-results/server/log.txt 2>&1", url: "http://localhost:3199/api/health", reuseExistingServer: false,
-    env: { PORT: "3199", BASE_URL: "http://localhost:3199", DATABASE_URL: "file:./test-results/server/e2e.db", BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only", AI_API_KEY: "" } },
+    env: { PORT: "3199", BASE_URL: "http://localhost:3199", DATABASE_URL: "file:./test-results/server/e2e.db", BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only", AI_API_KEY: "", ADMIN_EMAILS: "admin@example.com" } },
 });

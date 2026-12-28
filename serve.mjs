@@ -20,13 +20,21 @@ if (!health.ok) { console.error("The server cannot start: check DATABASE_URL and
 const files = staticMiddleware({ dir: "dist/client", dotfiles: false });
 const page = () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
 
+// Who is calling, to count the demo. Behind a proxy it is what the proxy saw: the last address of the list, the only one a visitor cannot invent
+const PRIVATE = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i;
+function clientIp(request) {
+  const peer = (request.ip ?? "").replace(/^::ffff:/i, ""), named = process.env.CLIENT_IP_HEADER && request.headers.get(process.env.CLIENT_IP_HEADER);
+  if (!PRIVATE.test(peer)) return peer || "unknown";
+  return (named || request.headers.get("x-forwarded-for")?.split(",").at(-1) || peer).trim().replace(/^::ffff:/i, "");
+}
+
 const server = serve({
   port: Number(process.env.PORT ?? 3000),
   hostname: process.env.HOST,
   async fetch(request) {
     const { pathname } = new URL(request.url);
     let res;
-    if (pathname.startsWith("/api/")) res = await app.fetch(request);
+    if (pathname.startsWith("/api/")) { request.headers.set("x-kunka-ip", clientIp(request)); res = await app.fetch(request); }
     else if (pathname === "/") res = page();
     else {
       res = await files(request, () => (/\.\w+$/.test(pathname) ? new Response("Not found", { status: 404 }) : page()));

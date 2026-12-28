@@ -6,6 +6,7 @@ Voice notes PWA. TanStack Start (React, SPA mode), Better Auth, SQLite or Turso 
 
 - `src/engine/`: the transcription, without interface. `engine.worker.ts` decodes, resamples, transcribes and compresses in chunks; `tinyasr.ts` is the C API and its threads; `jobs.ts`, the queue the screens use.
 - `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts).
+- `src/lib/demo.ts`, `src/server/limits.ts`: the demo without an account. `src/server/access.ts`, `/admin`: the closed beta. Access is given by email only; the public form must answer the same to everyone.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.
 - `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
