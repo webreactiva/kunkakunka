@@ -15,7 +15,8 @@ import { edit, localAudio, notes, remove, user, type Note } from "../lib/store.t
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
-import { MODEL_MB, useModel } from "./model.ts";
+import { MODEL_MB } from "../engine/model.ts";
+import { useModel } from "./Model.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { Player, type PlayerHandle } from "./Player.tsx";
 import { Transcript } from "./Transcript.tsx";

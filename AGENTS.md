@@ -4,8 +4,8 @@ Voice notes PWA. TanStack Start (React, SPA mode), Better Auth, SQLite or Turso 
 
 ## Map
 
-- `src/engine/`: the transcription, without interface. `engine.worker.ts` decodes, resamples, transcribes and compresses in chunks; `tinyasr.ts` is the C API and its threads; `jobs.ts`, the queue the screens use.
-- `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts).
+- `src/engine/`: the transcription, without interface. `engine.worker.ts` decodes, resamples, transcribes and compresses in chunks; `tinyasr.ts` is the C API and its threads; `jobs.ts`, the queue the screens use. `live.ts` and `live.worker.ts`: the draft while recording (on by default, off in Settings). `assets.ts` keeps the model and reads back what it wrote; `model.ts` downloads it on demand.
+- `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts), `incoming.ts` (shared files and double click), `install.ts`.
 - `src/lib/demo.ts`, `src/server/limits.ts`: the demo without an account. `src/server/access.ts`, `/admin`: the closed beta. Access is given by email only; the public form must answer the same to everyone.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.
@@ -34,6 +34,8 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 
 - **The audio is never sent anywhere to be transcribed**, and the page only talks to its own server. The e2e tests "offline…" and "the page cannot talk to other servers" hold that promise: do not weaken them.
 - Never hold a whole decoded audio in memory.
+- In Safari, sound only starts within the tap: create the `AudioContext` before any `await`. And the installed app has its own storage, with its own model and notes.
+- The splash is drawn three times: `src/ui/Splash.tsx`, `public/icon.svg` and `public/startup/` (`node scripts/icons.mjs`).
 - The app starts in English, whatever the browser says; people choose Spanish in the header or in settings. Text on screen goes in `src/i18n/en.ts` and `es.ts`, never in a component. Emails: `src/server/mail.ts`.
 - Do not promise what was not measured. `scripts/bench.mjs` measures time and memory.
 - No built-in list of corrections and no vocabulary hints to tinyasr: tested, they do not generalise.

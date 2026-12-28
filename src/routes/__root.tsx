@@ -3,6 +3,8 @@ import { createRootRoute, HeadContent, retainSearchParams, Scripts, useHydrated 
 import type { ReactNode } from "react";
 import { App } from "../ui/App.tsx";
 import { client } from "../lib/query.ts";
+import { Splash } from "../ui/Splash.tsx";
+import startup from "../../shared/startup.json";
 import css from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -16,12 +18,18 @@ export const Route = createRootRoute({
       { title: "kunkakunka" },
       { name: "description", content: "Voice notes, transcribed on your own device." },
       { name: "apple-mobile-web-app-title", content: "kunkakunka" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
     ],
     links: [
       { rel: "stylesheet", href: css },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/icon-180.png" },
+      // An iPhone wants an image with the exact size of its screen; without it, the app opens in white
+      ...startup.flatMap(([w, h, dpr]) => (["light", "dark"] as const).map((c) => ({
+        rel: "apple-touch-startup-image", href: `/startup/${w}x${h}@${dpr}-${c}.png`,
+        media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait) and (prefers-color-scheme: ${c})`,
+      }))),
     ],
   }),
   shellComponent: Document,
@@ -42,4 +50,4 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 // Everything depends on this browser (its notes, its language): the prerendered page is just the frame
-function Root() { return useHydrated() ? <QueryClientProvider client={client}><App /></QueryClientProvider> : null; }
+function Root() { return useHydrated() ? <QueryClientProvider client={client}><App /></QueryClientProvider> : <Splash />; }

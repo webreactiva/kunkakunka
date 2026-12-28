@@ -1,11 +1,12 @@
 // File → decoded in chunks → mono 16 kHz → tinyasr and Opus. The whole audio is never in memory as PCM.
 import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, canEncodeAudio, Input, Output, Quality, WebMOutputFormat } from "mediabunny";
 import { appendRaw, trimEmpty, type Paragraph, type RawWord } from "../../shared/transcript.ts";
-import { AssetError, loadAssets } from "./assets.ts";
+import { AssetError, download } from "./assets.ts";
+import { boot } from "./boot.ts";
 import { peakMeter } from "./peaks.ts";
-import { SPEECH_LANGS, type EngineErrorCode, type EngineEvent, type Job, type SpeechLang } from "./protocol.ts";
+import { SPEECH_LANGS, type EngineErrorCode, type EngineEvent, type FetchJob, type Job, type SpeechLang } from "./protocol.ts";
 import { RATE, resampler } from "./resample.ts";
-import { TinyAsr } from "./tinyasr.ts";
+import { concat, type TinyAsr } from "./tinyasr.ts";
 
 const BITRATE = 24_000;
 const LID_SECONDS = 60;
@@ -16,13 +17,19 @@ class Failure extends Error {
   constructor(code: EngineErrorCode, detail: string) { super(detail); this.code = code; }
 }
 
-onmessage = ({ data }: MessageEvent<Job>) => {
-  run(data).catch((e) => send({
+onmessage = ({ data }: MessageEvent<Job | FetchJob>) => {
+  (data.type === "fetch" ? fetchModel(data) : run(data)).catch((e) => send({
     type: "error",
     code: e instanceof Failure || e instanceof AssetError ? e.code : "engine",
     detail: String(e?.message ?? e),
   }));
 };
+
+/** Only the download, to have the model here before it is needed. */
+async function fetchModel({ threads }: FetchJob) {
+  const { kept } = await download(threads, (done, total) => send({ type: "download", done, total }));
+  send({ type: "fetched", kept });
+}
 
 async function run({ source, asr, encode }: Job) {
   const t0 = performance.now();
@@ -71,19 +78,8 @@ async function run({ source, asr, encode }: Job) {
 
 async function openSpeech(o: NonNullable<Job["asr"]>) {
   const t0 = performance.now();
-  const boot = async (threads: number) => {
-    const a = await loadAssets(threads, (done, total) => send({ type: "download", done, total }));
-    const x = await TinyAsr.create(a.wasm, threads);
-    x.load(a.model, a.vad, a.para);
-    return { x, lid: a.lid, vad: a.vad };
-  };
-  // Threads can fail for reasons nobody can check beforehand: one thread always works
-  const { x, lid, vad } = await boot(o.threads).catch((e) => {
-    if (o.threads === 1 || e instanceof AssetError) throw e;
-    console.warn("one thread:", e);
-    return boot(1);
-  });
-  send({ type: "ready", threads: x.threads, loadMs: performance.now() - t0 });
+  const { x, lid, vad, kept } = await boot(o.threads, (done, total) => send({ type: "download", done, total }));
+  send({ type: "ready", threads: x.threads, loadMs: performance.now() - t0, kept });
 
   let file: ReturnType<TinyAsr["open"]> | null = null, paragraphs: Paragraph[] = [];
   let head: Float32Array[] = [], held = 0, wait: Float32Array[] = [], waiting = 0;
@@ -120,13 +116,6 @@ async function openSpeech(o: NonNullable<Job["asr"]>) {
     push(pcm: Float32Array) { wait.push(pcm); waiting += pcm.length; if (waiting >= RATE / 2) flush(); },
     finish() { flush(); if (!file) guess(); words(file!.finish()); },
   };
-}
-
-function concat(parts: Float32Array[], n: number) {
-  const out = new Float32Array(n);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
 }
 
 /** Speech at 24 kbps: about 11 MB an hour. Null where the browser cannot encode Opus. */

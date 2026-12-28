@@ -113,6 +113,113 @@ test("offline, after the first visit, it opens and transcribes without asking th
   expect(asked.filter((u) => /\/api\/(?!config|auth\/get-session)/.test(u))).toEqual([]);
 });
 
+test("the model is downloaded from settings, and then it transcribes offline even without the engine for threads", async ({ page, context }) => {
+  await page.goto("/settings");
+  await page.locator("main").getByRole("button", { name: "Download the model" }).click();
+  await expect(page.getByText("It is on this device")).toBeVisible({ timeout: 30_000 });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.evaluate(async () => {
+    const c = await caches.open((await caches.keys()).find((k) => k.startsWith("asr-"))!);
+    for (const r of await c.keys()) if (r.url.includes("-mt")) await c.delete(r);
+  });
+  await context.setOffline(true);
+  await open(page);
+  // One thread takes longer
+  await expect(words(page)).toContainText("your country", { timeout: 40_000 });
+});
+
+test("where the browser does not let the model into its cache, it is kept in the database", async ({ browser }) => {
+  const page = await (await browser.newContext({ serviceWorkers: "block" })).newPage();
+  // The Cache API of the worker refuses the files
+  await page.route(/engine\.worker/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: `Cache.prototype.put = () => Promise.reject(new Error("no"));${await res.text()}` });
+  });
+  await page.goto("/settings");
+  await page.locator("main").getByRole("button", { name: "Download the model" }).click();
+  await expect(page.getByText("It is on this device")).toBeVisible({ timeout: 30_000 });
+  await page.route("**/asr/**", (r) => r.abort());
+  await open(page);
+  await expect(words(page)).toContainText("your country", { timeout: 40_000 });
+  await page.context().close();
+});
+
+test("the text comes while recording, unless it is turned off", async ({ page }) => {
+  await page.goto("/settings");
+  await page.locator("main").getByRole("button", { name: "Download the model" }).click();
+  await expect(page.getByText("It is on this device")).toBeVisible({ timeout: 30_000 });
+  const option = page.getByRole("checkbox", { name: "Show the text while recording" });
+  await expect(option).toBeChecked();
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByRole("region", { name: "Draft of the text" })).toContainText(/fellow|country/i, { timeout: 25_000 });
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(words(page)).toContainText("my fellow", { timeout: 40_000 });
+
+  await page.goto("/settings");
+  await option.uncheck();
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByRole("timer")).toHaveText("0:02");
+  await expect(page.getByRole("region", { name: "Draft of the text" })).toHaveCount(0);
+});
+
+test("the wave moves where sound can only start within the tap, as in Safari", async ({ page }) => {
+  await page.addInitScript(() => {
+    let tapped = true;
+    const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => { const s = await ask(c); tapped = false; return s; };
+    window.AudioContext = class extends AudioContext {
+      constructor() { super(); if (!tapped) { void this.suspend(); this.resume = () => Promise.reject(new Error("no tap")); } }
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByRole("timer")).toHaveText("0:03", { timeout: 10_000 });
+  // Flat, every column would be two cells high
+  await expect.poll(() => page.locator(".dock .wave path").last().getAttribute("d").then((d) => new Set(d!.match(/v\d+/g)).size)).toBeGreaterThan(2);
+});
+
+test("what another app shares becomes a note", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const wav = [...readFileSync(SPEECH)];
+  // As the system does it: a form sent to the address in the manifest
+  await page.evaluate((b) => {
+    const f = Object.assign(document.createElement("form"), { method: "POST", action: "/share", enctype: "multipart/form-data" });
+    const i = Object.assign(document.createElement("input"), { type: "file", name: "files" }), d = new DataTransfer();
+    d.items.add(new File([new Uint8Array(b)], "Nota de María.wav", { type: "audio/wav" }));
+    i.files = d.files; f.append(i); document.body.append(f); f.submit();
+  }, wav);
+  await expect(page).toHaveURL(/\/n\//);
+  await expect(page.getByLabel("Title")).toHaveValue("Nota de María");
+  await page.reload();
+  await expect(page.locator(".list li")).toHaveCount(1);
+  expect(await page.evaluate(() => caches.has("shared"))).toBe(false);
+});
+
+test("a file opened from the computer becomes a note", async ({ page }) => {
+  // What the browser gives an installed app after a double click on a file
+  await page.addInitScript(() => {
+    const files = [{ getFile: async () => new File([await (await fetch("/sample.webm")).blob()], "Interview.webm", { type: "video/webm" }) }];
+    Object.defineProperty(window, "launchQueue", { value: { setConsumer: (f: (p: unknown) => void) => { if (location.pathname === "/") f({ files }); } } });
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/n\//);
+  await expect(page.getByLabel("Title")).toHaveValue("Interview");
+});
+
+test("the app can be installed from inside", async ({ page, browser }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Install the app" })).toHaveCount(0);
+  await page.evaluate(() => dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt: async () => { document.title = "asked"; } })));
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page).toHaveTitle("asked");
+  const phone = await (await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1" })).newPage();
+  await phone.goto("/settings");
+  await phone.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(phone.getByText("Add to Home Screen")).toBeVisible();
+  await phone.context().close();
+});
+
 test("the page cannot talk to other servers", async ({ page }) => {
   await page.goto("/");
   expect(await page.evaluate(() => fetch("https://example.com", { mode: "no-cors" }).then(() => "open", () => "blocked"))).toBe("blocked");

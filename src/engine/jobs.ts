@@ -4,11 +4,14 @@ import { keepAwake } from "../lib/awake.ts";
 import { createAtom } from "@tanstack/react-store";
 import { demoSpent, maxSeconds, takeDemo } from "../lib/demo.ts";
 import { edit, localAudio, notes, setAudio } from "../lib/store.ts";
-import { canThread, isDownloaded } from "./assets.ts";
+import { messages } from "../i18n/index.ts";
+import { toast } from "../lib/toast.ts";
+import { isDownloaded } from "./assets.ts";
+import { askToKeep, modelChanged } from "./model.ts";
 import type { EngineErrorCode, EngineEvent, Job, SpeechLang } from "./protocol.ts";
+import { threads } from "./threads.ts";
 
 export const BEAM = 4;
-export const threads = () => (canThread() ? Math.min(4, navigator.hardwareConcurrency || 1) : 1);
 
 export interface JobState {
   phase: "queued" | "starting" | "download" | "work" | "error";
@@ -22,6 +25,13 @@ export interface JobState {
 export const jobs = createAtom<ReadonlyMap<string, JobState>>(new Map());
 const START: JobState = { phase: "queued", asr: true, done: 0, lang: null, paragraphs: [], error: null };
 
+/** The text written while recording. It stays on screen until the good one covers it. */
+const drafts = new Map<string, Paragraph[]>();
+const over = (done: Paragraph[], draft: Paragraph[]) => {
+  const at = done.at(-1)?.at(-1)?.[2] ?? 0;
+  return [...done, ...draft.map((p) => p.filter((w) => w[1] >= at)).filter((p) => p.length)];
+};
+
 const queue: { id: string; lang: SpeechLang | "auto" | null }[] = [];
 interface Running { id: string; worker: Worker | null; end: () => void }
 let current: Running | null = null;
@@ -33,14 +43,17 @@ function update(id: string, change: Partial<JobState> | null) {
 }
 
 /** After recording or opening a file: compresses it, and transcribes it if the model is already here. */
-export async function processNew(id: string) { enqueue(id, !demoSpent() && (await isDownloaded(threads())) ? "auto" : null); }
+export async function processNew(id: string, draft?: Paragraph[]) {
+  if (draft?.length) drafts.set(id, draft);
+  enqueue(id, !demoSpent() && (await isDownloaded(threads())) ? "auto" : null);
+}
 export const transcribe = (id: string, lang: SpeechLang | "auto") => enqueue(id, lang);
 
 function enqueue(id: string, lang: SpeechLang | "auto" | null) {
   const at = queue.findIndex((q) => q.id === id);
   if (at >= 0) queue.splice(at, 1);
   queue.push({ id, lang });
-  if (current?.id !== id) update(id, { ...START, asr: lang !== null });
+  if (current?.id !== id) update(id, { ...START, asr: lang !== null, paragraphs: (lang && drafts.get(id)) || [] });
   void next();
 }
 export function cancel(id: string) {
@@ -66,7 +79,9 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
   const mine = () => current?.id === id && current.end === end;
   const note = notes.get(id);
   if (!note) return end();
-  update(id, { ...START, asr: lang !== null, phase: "starting" });
+  const draft = (lang && drafts.get(id)) || [];
+  drafts.delete(id);
+  update(id, { ...START, asr: lang !== null, phase: "starting", paragraphs: draft });
   let source = await localAudio(id);
   if (!source && note.remote) {
     try { source = await fetch(`/api/audio/${note.remote.id}`).then((r) => (r.ok ? r.blob() : undefined)); } catch { /* below */ }
@@ -78,14 +93,16 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
   const worker = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
   current!.worker = worker;
   worker.onerror = (e) => { console.error(e.message); fail("engine"); };
-  let paragraphs: Paragraph[] = [], heard: SpeechLang | null = lang === "auto" ? null : lang, spoken = lang !== null;
+  let paragraphs: Paragraph[] = [], heard: SpeechLang | null = lang === "auto" ? null : lang, spoken = lang !== null, asked = false;
   let allowed: Promise<boolean> = Promise.resolve(true);
   worker.onmessage = async ({ data: e }: MessageEvent<EngineEvent>) => {
     if (!mine()) return;
     switch (e.type) {
-      case "download": return update(id, { phase: "download", done: e.done / e.total });
+      case "download": if (!asked) { asked = true; askToKeep(); } return update(id, { phase: "download", done: e.done / e.total });
       case "ready":
         update(id, { phase: "work", done: 0 });
+        if (asked) void modelChanged();
+        if (!e.kept) toast(messages().modelNotKept, undefined, 15_000);
         // Counted once the model is here: a failed download does not use up the demo
         allowed = takeDemo();
         // None left: the audio is kept, without its text
@@ -94,7 +111,7 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
       case "too-long": spoken = false; return update(id, { asr: false });
       case "lang": heard = e.lang; return update(id, { lang: e.lang });
       case "progress": return update(id, { phase: "work", done: e.done });
-      case "words": paragraphs = [...paragraphs.slice(0, e.from), ...e.paragraphs]; return update(id, { paragraphs });
+      case "words": paragraphs = [...paragraphs.slice(0, e.from), ...e.paragraphs]; return update(id, { paragraphs: over(paragraphs, draft) });
       case "error": console.error("engine:", e.detail); return fail(e.code);
       case "done": {
         if (!(await allowed) || !mine()) return;

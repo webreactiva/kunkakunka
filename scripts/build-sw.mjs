@@ -6,7 +6,7 @@ import { build } from "esbuild";
 const root = "dist/client", files = [];
 for (const f of await readdir(root, { recursive: true, withFileTypes: true })) {
   const path = `${f.parentPath}/${f.name}`.slice(root.length);
-  if (f.isFile() && !path.startsWith("/asr/") && path !== "/sw.js" && path !== "/sample.webm") files.push(path);
+  if (f.isFile() && !/^\/(asr|startup)\//.test(path) && path !== "/sw.js" && path !== "/sample.webm") files.push(path);
 }
 files.sort();
 const hash = createHash("sha256");

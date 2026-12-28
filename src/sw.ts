@@ -13,10 +13,20 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "POST" && url.pathname === "/share") return e.respondWith(shared(e.request));
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/asr/")) return;
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     return (await c.match(e.request.mode === "navigate" ? SHELL : url.pathname)) ?? fetch(e.request);
   })());
 });
+/** What another app shares waits in a cache until the page makes notes with it (src/lib/incoming.ts). */
+async function shared(r: Request) {
+  try {
+    const c = await caches.open("shared");
+    let i = 0;
+    for (const f of (await r.formData()).getAll("files")) if (f instanceof File) await c.put(`/shared/${Date.now()}-${i++}`, new Response(f, { headers: { "content-type": f.type, "x-name": encodeURIComponent(f.name) } }));
+  } catch (e) { console.error("share:", e); }
+  return Response.redirect("/", 303);
+}
 export {};

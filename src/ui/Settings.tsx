@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { removeDownloads } from "../engine/assets.ts";
+import { liveWanted, wantLive } from "../engine/live.ts";
+import { deleteModel } from "../engine/model.ts";
 import { errorText, LOCALES, setLocale, useI18n, type Locale } from "../i18n/index.ts";
 import { clearDevice, deleteAccount, pendingCount, signOut } from "../lib/account.ts";
 import { codeOf } from "../lib/net.ts";
@@ -8,10 +9,12 @@ import { useSelector } from "@tanstack/react-store";
 import { user } from "../lib/store.ts";
 import { configQuery, sync } from "../lib/sync.ts";
 import { toast } from "../lib/toast.ts";
+import { InstallApp } from "./Install.tsx";
+import { GetModel, useModel } from "./Model.tsx";
 import { Back } from "./NotePage.tsx";
 
 export function Settings() {
-  const { t, locale } = useI18n(), u = useSelector(user), { data: config } = useQuery(configQuery);
+  const { t, locale } = useI18n(), u = useSelector(user), have = useModel(), text = useSelector(liveWanted), { data: config } = useQuery(configQuery);
   const space = useQuery({ queryKey: ["space"], queryFn: async () => (await navigator.storage?.estimate())?.usage ?? 0, networkMode: "always", staleTime: 0 });
   const act = useMutation({
     networkMode: "always",
@@ -30,6 +33,13 @@ export function Settings() {
           {Object.entries(LOCALES).map(([k, l]) => <option key={k} value={k} lang={k}>{l.name}</option>)}
         </select>
       </label>
+
+      <h2>{t.speechModel}</h2>
+      {have ? <p>{t.modelHere}</p> : <GetModel />}
+      <label className="check"><input type="checkbox" checked={text} onChange={(e) => wantLive(e.target.checked)} /><span>{t.liveWanted}<br /><span className="hint">{t.liveWhy}</span></span></label>
+      {have && <button disabled={busy} onClick={() => run(deleteModel, t.modelRemoved)}>{t.removeModel}</button>}
+
+      <InstallApp title />
 
       <h2>{t.account}</h2>
       {u ? (
@@ -52,7 +62,6 @@ export function Settings() {
       {used !== undefined && <p>{t.storageUsed((used / 1e6).toLocaleString(locale, { maximumFractionDigits: 0 }))}</p>}
       <div className="row">
         <Link className="button" to="/diagnostics">{t.diagnostics}</Link>
-        <button disabled={busy} onClick={() => run(removeDownloads, t.modelRemoved)}>{t.removeModel}</button>
       </div>
       {!u && <button className="danger" disabled={busy} onClick={() => { if (confirm(t.removeLocalAsk)) void run(clearDevice); }}>{t.removeLocal}</button>}
     </section>

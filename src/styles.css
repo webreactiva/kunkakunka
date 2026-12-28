@@ -85,6 +85,8 @@ aside button, aside .button { background: var(--lcd-key); }
 .brand nav { display: flex; align-items: center; }
 .brand nav > * { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 0.5rem; background: none; }
 .brand nav a[aria-current] { background: var(--px); color: var(--lcd); }
+.fit { justify-self: start; }
+.wide { width: 100%; max-width: 26rem; }
 .empty { flex: 1; display: grid; align-content: center; gap: 0.75rem; padding: 2rem 1rem; }
 .search { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.5rem; margin: 0 1rem 0.5rem; }
 .search input { border-color: var(--px) !important; background: var(--lcd-key) !important; }
@@ -100,13 +102,20 @@ aside button, aside .button { background: var(--lcd-key); }
 .list a[aria-current] { background: var(--px); color: var(--lcd); }
 .list a[aria-current] .meta { color: inherit; }
 .list .title { overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+/* While recording: the text, as it comes. What is not settled yet is dimmer */
+.live-text { flex: 1 1 0; min-height: 7rem; padding: 0.75rem 1rem; overflow-y: auto; overscroll-behavior: contain; border-top: 2px solid; font-size: 1.1875rem; line-height: 1.5; }
+aside:has(.live-text) > .empty { display: none; }
+.live-text p + p { margin-top: 0.75rem; }
+.live-text .open { color: var(--px-soft); }
+.splash { display: grid; align-content: center; justify-items: center; gap: 1.375rem; height: 100dvh; background: var(--lcd); color: var(--px); font: 400 1.375rem/1 var(--pixel); }
+.splash svg { width: 128px; fill: currentColor; }
 .none { flex: 1; padding: 1rem; }
 .sync { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0 0.5rem 0 1rem; font-size: 0.9375rem; line-height: 1.3; }
 .list + .sync { border-top: 2px solid; }
 .sync.bad { color: inherit; font-weight: 700; }
 .sync button { background: none; }
 .sync > a { justify-self: start; padding-block: 0.625rem; }
-.dock { display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom)); background: var(--lcd); }
+.dock { flex: none; display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom)); background: var(--lcd); }
 .dock > button { flex: 1 0 auto; min-height: 56px; }
 .dock .rec { min-height: 48px; font-size: 1.1875rem; }
 .dock.live { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--rec); color: #17160f; }
@@ -218,6 +227,9 @@ dialog form { display: grid; gap: 0.75rem; }
   .busy:not(.home) main { flex: 1; }
   .busy:not(.home) aside { position: sticky; bottom: 0; z-index: 6; display: block; }
   .busy:not(.home) aside > :not(.dock) { display: none; }
+  /* With text coming, the phone is all for it */
+  .busy.home aside:has(.live-text) > :is(.list, .search, .none, .sync) { display: none; }
+  .busy.home .live-text { border: 0; }
 }
 
 /* Wide: list and note side by side */

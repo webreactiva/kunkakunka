@@ -4,7 +4,9 @@ Notas de voz que se transcriben en tu dispositivo. [In English](README.md).
 
 Graba una nota o abre un audio o un vídeo. El texto se saca dentro del navegador con [tinyasr](https://github.com/dkaraush/tinyasr): ningún servidor oye tu audio para transcribirlo. Lo corriges oyendo cada palabra. Sin cuenta es una demo: 3 transcripciones al día, de hasta 15 minutos. Con cuenta, que se pide mientras está en beta cerrada, no hay esos límites y tus notas aparecen en tus otros dispositivos.
 
-Es una PWA que se instala, funciona sin conexión y está en inglés, con el español como opción. Transcribe español, inglés, italiano y portugués.
+Mientras grabas va saliendo un borrador del texto, una vez que el modelo de voz está en el dispositivo; se puede quitar en Ajustes. Al terminar, la grabación se transcribe otra vez con más contexto.
+
+Es una PWA que se instala, funciona sin conexión y está en inglés, con el español como opción. Instalada, recibe audios compartidos desde otras aplicaciones de Android y abre archivos de audio en un ordenador. En Safari, la aplicación instalada tiene su propio almacenamiento: descarga allí el modelo otra vez, desde Ajustes. Transcribe español, inglés, italiano y portugués.
 
 ## Qué puedes esperar
 
@@ -18,7 +20,8 @@ La referencia es otra transcripción automática: el WER sirve para comparar, no
 
 - Falla en nombres y términos técnicos, y no siempre igual.
 - Cuando hablan varios se come frases cortas. No dice quién habla.
-- **Aún no se ha probado en móviles reales, Safari ni Firefox.** Abre `/diagnostics` en tu dispositivo: comprueba qué admite el navegador y mide la velocidad.
+- El texto en vivo iba uno o dos segundos por detrás de la voz en ese mismo servidor. Si un dispositivo no puede seguir el ritmo, el texto se para y la grabación continúa.
+- **Aún no lo hemos probado en móviles reales, Safari ni Firefox.** Abre `/diagnostics` en tu dispositivo: comprueba qué admite el navegador y mide la velocidad.
 
 ## Dónde están tus cosas
 

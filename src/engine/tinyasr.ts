@@ -9,6 +9,10 @@ export type Exports = Record<string, Fn> & {
 };
 export interface HelperInit { mod: WebAssembly.Module; memory: WebAssembly.Memory; ctl: Int32Array; top: number; tls: number }
 
+export type LiveNews = { type: "commit" | "replace"; words: RawWord[] } | { type: "partial"; open: RawWord[]; tail: RawWord[] } | { type: "eou" };
+
+// Fewer second thoughts about the open sentence. Without it, one thread was up to 6 s behind the voice; with it, 2.4 s (a 4-core server, 25 s of speech)
+const LOW_CPU = 1;
 const now = () => performance.now() / 1000;
 const SPIN = 2000, STACK = 1 << 20;
 
@@ -110,6 +114,15 @@ export class TinyAsr {
     } finally { this.x.tinyasr_dealloc(out, 36); }
   }
 
+  /** Live audio: final words, and the ones of the open sentence, which are replaced each time. */
+  listen(lang: string) {
+    const s = this.withCstr(lang, (l) => this.checked((e, n) => this.x.tinyasr_session_new(this.model, l, this.x.tinyasr_clock(), 1, LOW_CPU, e, n)));
+    return {
+      push: (pcm: Float32Array): LiveNews[] => JSON.parse(this.withPcm(pcm, (p) => this.str(this.x.tinyasr_session_push(s, p, pcm.length))) ?? "[]"),
+      free: () => { this.x.tinyasr_session_free(s); },
+    };
+  }
+
   open(lang: string, beam: number) {
     const f = this.withCstr(lang, (l) => this.checked((e, n) => this.x.tinyasr_file_new(this.model, l, beam, e, n)));
     const drain = (): RawWord[] => {
@@ -122,4 +135,11 @@ export class TinyAsr {
       finish: () => { this.x.tinyasr_file_finish(f); const w = drain(); this.x.tinyasr_file_free(f); return w; },
     };
   }
+}
+
+export function concat(parts: Float32Array[], n: number) {
+  const out = new Float32Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }

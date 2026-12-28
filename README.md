@@ -4,7 +4,9 @@ Voice notes, transcribed on your own device. [En español](README.es.md).
 
 Record a note or open an audio or video file. The text is made inside the browser with [tinyasr](https://github.com/dkaraush/tinyasr): no server hears your audio to transcribe it. Correct it while you listen to each word. Without an account it is a demo: 3 transcriptions a day, up to 15 minutes each. With an account, which you ask for while it is a closed beta, there are no such limits and your notes follow you to your other devices.
 
-It is an installable PWA, works offline, and is in English, with Spanish as an option. It transcribes English, Spanish, Italian and Portuguese.
+While you record, a draft of the text appears as you speak, once the speech model is on the device; it can be turned off in Settings. When you finish, the recording is transcribed again with more context.
+
+It is an installable PWA, works offline, and is in English, with Spanish as an option. Installed, it receives audio shared from other Android apps and opens audio files on a computer. In Safari the installed app has storage of its own: download the model there again, from Settings. It transcribes English, Spanish, Italian and Portuguese.
 
 ## What to expect
 
@@ -18,7 +20,8 @@ The reference is another automatic transcript, so the WER is good for comparing,
 
 - It misspells names and technical terms, and not always the same way.
 - With several people it skips short sentences. It does not say who is speaking.
-- **Not tested yet on real phones, Safari or Firefox.** Open `/diagnostics` on your device: it checks what the browser supports and measures the speed.
+- The text while recording was about one or two seconds behind the voice on that same server. A device that cannot keep up stops it, and the recording goes on.
+- **Not tested yet by us on real phones, Safari or Firefox.** Open `/diagnostics` on your device: it checks what the browser supports and measures the speed.
 
 ## Where your things are
 

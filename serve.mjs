@@ -35,6 +35,8 @@ const server = serve({
     const { pathname } = new URL(request.url);
     let res;
     if (pathname.startsWith("/api/")) { request.headers.set("x-kunka-ip", clientIp(request)); res = await app.fetch(request); }
+    // Only if the service worker is not there to receive what is shared: the files are not wanted here
+    else if (pathname === "/share" && request.method === "POST") res = new Response(null, { status: 303, headers: { location: "/" } });
     else if (pathname === "/") res = page();
     else {
       res = await files(request, () => (/\.\w+$/.test(pathname) ? new Response("Not found", { status: 404 }) : page()));

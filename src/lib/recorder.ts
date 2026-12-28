@@ -2,6 +2,7 @@
 import { keepAwake } from "./awake.ts";
 import { createAtom } from "@tanstack/react-store";
 import { createNote, db } from "./store.ts";
+import mic from "../engine/mic.worklet.ts?worker&url";
 
 export interface RecorderState { phase: "off" | "starting" | "on" | "paused"; seconds: number; levels: number[] }
 const OFF: RecorderState = { phase: "off", seconds: 0, levels: [] };
@@ -11,15 +12,22 @@ const MIMES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
 export const BARS = 84;
 let session: { stop(keep: boolean): Promise<Blob | null>; pause(): void; resume(): void; startedAt: number; id: string; unlock(): void } | null = null;
 
-/** `onCut`: it ends by itself, because of a call or because it reached `max` seconds (0: no limit). */
-export async function startRecording(onCut: () => void, max = 0) {
+/**
+ * `onCut`: it ends by itself, because of a call or because it reached `max` seconds (0: no limit).
+ * `hear`: gets the samples too, for the text that is written meanwhile.
+ */
+export async function startRecording(onCut: () => void, max = 0, hear?: Promise<((pcm: Float32Array<ArrayBuffer>, rate: number) => void) | null>) {
   if (recorder.get().phase !== "off") return;
   recorder.set({ ...OFF, phase: "starting" });
+  // Before any wait: Safari only lets sound start within the tap itself. Later, it would stay suspended: a flat wave and no text
+  const ctx = new AudioContext(), wake = () => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {}); };
+  wake();
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
     recorder.set(OFF);
+    void ctx.close();
     throw new Error((e as DOMException).name === "NotFoundError" ? "micMissing" : "micDenied");
   }
   const id = `${Date.now()}`, startedAt = Date.now(), d = await db();
@@ -34,9 +42,24 @@ export async function startRecording(onCut: () => void, max = 0) {
     writes = writes.then(() => d.put("recording", data, [id, n])).catch((e) => console.warn("recording not backed up:", e));
   };
 
-  const ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Float32Array(8192);
+  const an = ctx.createAnalyser(), buf = new Float32Array(8192);
   an.fftSize = 8192; // at 48 kHz, 170 ms: no sound falls between two looks
-  ctx.createMediaStreamSource(stream).connect(an);
+  const from = ctx.createMediaStreamSource(stream);
+  // To a muted exit: a browser may not run what goes nowhere
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  from.connect(an).connect(mute).connect(ctx.destination);
+  // With the microphone open Safari allows it, if it did not before; and a call or another app can suspend it halfway
+  wake();
+  ctx.onstatechange = wake;
+  // Whatever happens here, the recording goes on
+  void hear?.then(async (f) => {
+    if (!f) return;
+    await ctx.audioWorklet.addModule(mic);
+    const node = new AudioWorkletNode(ctx, "mic");
+    node.port.onmessage = ({ data }) => { if (rec.state === "recording") f(data, ctx.sampleRate); };
+    from.connect(node).connect(mute);
+  }).catch((e) => console.warn("live text:", e));
   const awake = keepAwake();
   let unlock = () => {};
   void navigator.locks?.request(`recording:${id}`, () => new Promise<void>((ok) => { unlock = ok; }));
@@ -60,6 +83,8 @@ export async function startRecording(onCut: () => void, max = 0) {
     resume() { since = performance.now(); rec.resume(); recorder.set({ ...recorder.get(), phase: "on" }); },
     async stop(keep) {
       clearInterval(tick);
+      from.disconnect(); // and until here `from` is in use: a browser could collect it and cut the sound
+      ctx.onstatechange = null;
       if (rec.state !== "inactive") await new Promise((ok) => { rec.onstop = ok; rec.stop(); });
       stream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
       await ctx.close(); await writes; awake();

@@ -2,16 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { InfoBox, Settings2 } from "pixelarticons/react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { jobs, processNew } from "../engine/jobs.ts";
 import { errorText, LOCALES, messages, setLocale, useI18n, type Locale } from "../i18n/index.ts";
 import { refreshUser } from "../lib/account.ts";
 import { registerWorker } from "../lib/pwa.ts";
+import { receive } from "../lib/incoming.ts";
 import { recorder, recoverRecordings } from "../lib/recorder.ts";
 import { createNote, load, loaded } from "../lib/store.ts";
 import { configQuery, syncAfterChanges } from "../lib/sync.ts";
 import { dismiss, toast, toasts } from "../lib/toast.ts";
 import { Dock } from "./Dock.tsx";
+import { LiveText } from "./LiveText.tsx";
+import { Splash } from "./Splash.tsx";
 import { NoteList } from "./NoteList.tsx";
 import { SyncStatus } from "./SyncStatus.tsx";
 
@@ -50,7 +53,11 @@ export function App() {
     if (last) void navigate({ to: "/n/$id", params: { id: last } });
   };
 
-  if (!ready) return null;
+  const last = useRef(open);
+  last.current = open;
+  useEffect(() => { if (ready) void receive((f) => last.current(f)); }, [ready]);
+
+  if (!ready) return <Splash />;
   return (
     <div
       className={`app${path === "/" ? " home" : ""}${live ? " busy" : ""}`}
@@ -70,6 +77,7 @@ export function App() {
         </header>
         <NoteList />
         <SyncStatus />
+        <LiveText />
         <Dock onFiles={open} />
       </aside>
       <main id="main" tabIndex={-1}><Outlet /></main>

@@ -13,14 +13,25 @@ export interface Job {
   encode: boolean;
 }
 
+export interface FetchJob { type: "fetch"; threads: number }
+
 export type EngineErrorCode = "format" | "no-audio" | "download" | "corrupt-model" | "engine";
 
 export type EngineEvent =
   | { type: "download"; done: number; total: number }
-  | { type: "ready"; threads: number; loadMs: number }
+  | { type: "ready"; threads: number; loadMs: number; /** The model stays on this device. */ kept: boolean }
+  | { type: "fetched"; kept: boolean }
   | { type: "lang"; lang: SpeechLang; confidence: number }
   | { type: "progress"; done: number }
   | { type: "too-long" }
   | { type: "words"; paragraphs: Paragraph[]; from: number }
   | { type: "done"; duration: number; peaks: number[]; audio: Blob | null; ms: number }
   | { type: "error"; code: EngineErrorCode; detail: string };
+
+/** The text while someone speaks. `rate`: of the samples. `lang`: where to start; it changes if another one is heard. */
+export type LiveJob = { type: "start"; rate: number; threads: number; lang: SpeechLang } | { type: "pcm"; pcm: Float32Array<ArrayBuffer> };
+export type LiveEvent =
+  | { type: "ready" }
+  /** `open`: the sentence that is still being said; it can change. `heard`: seconds of audio so far. */
+  | { type: "text"; paragraphs: Paragraph[]; open: string; heard: number; lang: SpeechLang }
+  | { type: "error"; detail: string };

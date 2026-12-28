@@ -1,4 +1,6 @@
-// tinyasr's files: downloaded once, checked against their hash and kept in the Cache API.
+// tinyasr's files: downloaded once, checked against their hash and kept on the device.
+// They go to the Cache API or, where that fails, to IndexedDB. A browser can refuse, so what was written is read back.
+import { openDB } from "idb";
 import manifest from "../../shared/asr-assets.json";
 
 type Name = keyof typeof manifest.files;
@@ -19,28 +21,63 @@ export const canThread = () => self.crossOriginIsolated && typeof SharedArrayBuf
 const wasmName = (threads: number): Name =>
   `tinyasr${threads > 1 ? "-mt" : ""}${hasRelaxedSimd() ? "-relaxed" : ""}.wasm` as Name;
 
-const needed = (threads: number): Name[] => [wasmName(threads), ...MODELS];
 export const downloadSize = manifest.files["tinyasr-mt-relaxed.wasm"].bytes + MODELS.reduce((n, m) => n + manifest.files[m].bytes, 0);
 
+const db = () => openDB("asr", 1, { upgrade(d) { d.createObjectStore("files"); } });
+const names = async (): Promise<Set<string>> => {
+  const cached = await caches.open(CACHE).then((c) => c.keys()).catch(() => []);
+  const d = await db().catch(() => null), stored = (await d?.getAllKeys("files").catch(() => [])) ?? [];
+  d?.close();
+  return new Set([...cached.map((r) => new URL(r.url).pathname), ...stored.map(String)]);
+};
+async function read(n: Name): Promise<Uint8Array<ArrayBuffer> | null> {
+  const whole = (b: ArrayBuffer | undefined) => (b?.byteLength === manifest.files[n].bytes ? new Uint8Array(b) : null);
+  const cached = await caches.open(CACHE).then((c) => c.match(url(n))).then((r) => r?.arrayBuffer()).then(whole).catch(() => null);
+  if (cached) return cached;
+  const d = await db().catch(() => null), stored = whole(await d?.get("files", url(n)).catch(() => undefined));
+  d?.close();
+  return stored;
+}
+async function keep(n: Name, body: Uint8Array<ArrayBuffer>): Promise<boolean> {
+  try {
+    const c = await caches.open(CACHE);
+    await c.put(url(n), new Response(body, { headers: { "content-type": "application/octet-stream" } }));
+    if ((await (await c.match(url(n)))?.blob())?.size === body.length) return true;
+    await c.delete(url(n));
+  } catch (e) { console.warn("cache:", n, e); }
+  try {
+    const d = await db();
+    await d.put("files", body.buffer, url(n));
+    d.close();
+    return true;
+  } catch (e) { console.warn("indexeddb:", n, e); return false; }
+}
+
+/** Everything that is needed to transcribe without a connection. One thread is enough. */
 export async function isDownloaded(threads: number): Promise<boolean> {
-  if (!("caches" in self) || !(await caches.has(CACHE))) return false;
-  const c = await caches.open(CACHE);
-  return (await Promise.all(needed(threads).map((n) => c.match(url(n))))).every(Boolean);
+  const have = await names(), has = (n: Name) => have.has(url(n));
+  return MODELS.every(has) && (has(wasmName(threads)) || has(wasmName(1)));
 }
 
 export async function removeDownloads() {
   for (const k of await caches.keys()) if (k.startsWith("asr-")) await caches.delete(k);
+  const d = await db();
+  await d.clear("files");
+  d.close();
 }
 
-export async function loadAssets(threads: number, onProgress: (done: number, total: number) => void) {
-  const cache = await caches.open(CACHE);
-  for (const k of await caches.keys()) if (k.startsWith("asr-") && k !== CACHE) await caches.delete(k);
-  const names = needed(threads);
-  const hits = await Promise.all(names.map((n) => cache.match(url(n))));
-  const total = names.reduce((s, n, i) => s + (hits[i] ? 0 : manifest.files[n].bytes), 0);
-  let done = 0;
-  const get = async (n: Name, hit: Response | undefined) => {
-    if (hit) return new Uint8Array(await hit.arrayBuffer());
+type Progress = (done: number, total: number) => void;
+
+/** `kept`: false if the browser did not let us keep them, and the next time they have to be downloaded again. */
+export async function download(threads: number, onProgress: Progress) {
+  for (const k of await caches.keys().catch(() => [])) if (k.startsWith("asr-") && k !== CACHE) await caches.delete(k);
+  const main = wasmName(threads), single = wasmName(1), files = new Map<Name, Uint8Array<ArrayBuffer>>(), missing: Name[] = [];
+  for (const n of [main, ...MODELS]) { const b = await read(n); if (b) files.set(n, b); else missing.push(n); }
+  // Threads can fail one day, maybe offline: the engine for one thread is kept too
+  const spare = single !== main && !(await names()).has(url(single));
+  const total = [...missing, ...(spare ? [single] : [])].reduce((s, n) => s + manifest.files[n].bytes, 0);
+  let done = 0, kept = true;
+  const get = async (n: Name) => {
     let body: Uint8Array<ArrayBuffer>;
     try {
       const res = await fetch(url(n));
@@ -60,12 +97,18 @@ export async function loadAssets(threads: number, onProgress: (done: number, tot
     }
     const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((b) => b.toString(16).padStart(2, "0")).join("");
     if (hash !== manifest.files[n].sha256) throw new AssetError("corrupt-model", n);
-    // A full disk is no reason to stop: the file is just downloaded again next time
-    await cache.put(url(n), new Response(body, { headers: { "content-type": "application/octet-stream" } })).catch(() => {});
-    return body;
+    files.set(n, body);
+    // A full disk is no reason to stop: this time it works from memory
+    if (!(await keep(n, body))) kept = false;
   };
-  const [wasm, model, vad, para, lid] = await Promise.all(names.map((n, i) => get(n, hits[i])));
-  return { wasm, model: await gunzip(model), vad: await gunzip(vad), para: await gunzip(para), lid: await gunzip(lid) };
+  await Promise.all([...missing.map(get), spare && get(single).catch((e) => console.warn("spare engine:", e))]);
+  return { files, main, kept };
+}
+
+export async function loadAssets(threads: number, onProgress: Progress) {
+  const { files, main, kept } = await download(threads, onProgress);
+  const [model, vad, para, lid] = await Promise.all(MODELS.map((n) => gunzip(files.get(n)!)));
+  return { wasm: files.get(main)!, model, vad, para, lid, kept };
 }
 
 const gunzip = async (b: Uint8Array<ArrayBuffer>) =>
