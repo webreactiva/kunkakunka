@@ -14,6 +14,8 @@ const commit = process.env.SOURCE_COMMIT || git();
 export default defineConfig({
   server: { port: 3000, headers },
   worker: { format: "es" },
+  // The CSP does not let fonts come inside the CSS
+  build: { assetsInlineLimit: 0 },
   define: {
     __VERSION__: JSON.stringify(`${pkg.version}${commit ? ` (${commit.slice(0, 7)})` : ""}`),
     __SOURCE_URL__: JSON.stringify((process.env.SOURCE_URL || "https://github.com/delineas/kunkakunka") + (commit ? `/tree/${commit}` : "")),

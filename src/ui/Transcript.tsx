@@ -1,3 +1,4 @@
+import { PenSquare } from "pixelarticons/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { paragraphText, realign, type Paragraph } from "../../shared/transcript.ts";
 import { useI18n } from "../i18n/index.ts";
@@ -51,7 +52,7 @@ const Block = memo(function Block({ i, p, word, onPlay, onSave }: { i: number; p
         }}>
         {p.map((w, k) => <span key={k}><span data-k={k} className={k === word ? "now" : k === cursor ? "cur" : undefined}>{w[0]}</span> </span>)}
       </p>
-      <button className="edit plain" onClick={() => setEditing(true)}>{t.editParagraph}</button>
+      <button className="edit" onClick={() => setEditing(true)}><PenSquare />{t.editParagraph}</button>
     </div>
   );
 });

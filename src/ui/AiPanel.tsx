@@ -1,44 +1,44 @@
+import { useForm } from "@tanstack/react-form";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CorrectRequest, CorrectResponse } from "../../shared/api.ts";
 import { applyEdits, paragraphText, validEdits, type Edit, type Paragraph } from "../../shared/transcript.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { call, codeOf } from "../lib/net.ts";
-import { useSignal } from "../lib/signal.ts";
+import { useSelector } from "@tanstack/react-store";
 import { kv, user, type Note } from "../lib/store.ts";
-import { config } from "../lib/sync.ts";
+import { configQuery } from "../lib/sync.ts";
 import { toast } from "../lib/toast.ts";
 import { Dialog } from "./Dialog.tsx";
 
 export function AiPanel({ n, onChange, onUndo, onClose }: { n: Note; onChange: (p: Paragraph[]) => void; onUndo: () => void; onClose: () => void }) {
-  const { t } = useI18n(), u = useSignal(user), c = useSignal(config);
-  const [glossary, setGlossary] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [found, setFound] = useState<Edit[] | null>(null), [off, setOff] = useState<ReadonlySet<number>>(new Set());
-  useEffect(() => { void kv.get<string>("glossary").then((g) => g && setGlossary(g)); }, []);
+  const { t } = useI18n(), u = useSelector(user), { data: c } = useQuery(configQuery), [off, setOff] = useState<ReadonlySet<number>>(new Set());
+  const { data: glossary } = useQuery({ queryKey: ["glossary"], queryFn: async () => (await kv.get<string>("glossary")) ?? "", networkMode: "always", staleTime: 0 });
   // What was sent: the numbers of the paragraphs refer to it
   const [base] = useState(n.paragraphs!);
-
-  const ask = async () => {
-    setBusy(true); setError("");
-    try {
+  const ask = useMutation({
+    networkMode: "always",
+    async mutationFn(glossary: string): Promise<Edit[]> {
       await kv.set("glossary", glossary);
       const json: CorrectRequest = { paragraphs: base.map(paragraphText), lang: n.lang, glossary };
-      const { body } = await call<CorrectResponse>("/api/correct", { method: "POST", json });
-      setFound(validEdits(base, body.edits)); setOff(new Set());
-    } catch (e) { setError(errorText(codeOf(e))); }
-    setBusy(false);
-  };
+      return validEdits(base, (await call<CorrectResponse>("/api/correct", { method: "POST", json })).body.edits);
+    },
+  });
+  const form = useForm({ defaultValues: { glossary: glossary ?? "" }, onSubmit: ({ value }) => ask.mutateAsync(value.glossary).catch(() => {}) });
+  const found = ask.data;
   const chosen = found?.filter((_, i) => !off.has(i)) ?? [];
   return (
     <Dialog title={t.aiTitle} onClose={onClose}>
       {!u ? <p>{t.aiNeedsAccount} <Link to="/signin">{t.signIn}</Link></p>
         : c && !c.ai ? <p>{errorText("ai-off")}</p>
         : !found ? (
-          <form onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }}>
             <p>{t.aiExplain}</p>
-            <label>{t.aiGlossary}<textarea rows={3} value={glossary} onChange={(e) => setGlossary(e.target.value)} aria-describedby="ai-hint" /></label>
+            <form.Field name="glossary" children={(f) => <label>{t.aiGlossary}<textarea rows={3} value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} aria-describedby="ai-hint" /></label>} />
             <p className="hint" id="ai-hint">{t.aiGlossaryHint}</p>
-            {error && <p className="error" role="alert">{error}</p>}
-            <button className="main" disabled={busy}>{busy ? t.aiAsking : t.aiAsk}</button>
+            {ask.isError && <p className="error" role="alert">{errorText(codeOf(ask.error))}</p>}
+            <button className="main" disabled={ask.isPending}>{ask.isPending ? t.aiAsking : t.aiAsk}</button>
           </form>
         ) : !found.length ? <p role="status">{t.aiNone}</p> : (
           <form onSubmit={(e) => {

@@ -1,8 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type { CorrectRequest } from "../../../shared/api.ts";
-import { correct } from "../../server/correct.ts";
-import { api, readJson } from "../../server/http.ts";
+import { correct, correctRequest } from "../../server/correct.ts";
+import { HttpError, json, readJson, signedIn } from "../../server/http.ts";
 
 export const Route = createFileRoute("/api/correct")({
-  server: { handlers: { POST: api(async ({ request, userId }) => correct(userId, await readJson<CorrectRequest>(request, 2_000_000))) } },
+  server: {
+    middleware: [signedIn],
+    handlers: {
+      POST: async ({ request, context }) => {
+        const body = correctRequest.safeParse(await readJson(request, 2_000_000));
+        if (!body.success) throw new HttpError(400, "invalid");
+        return json(await correct(context.userId, body.data));
+      },
+    },
+  },
 });

@@ -1,10 +1,16 @@
+import { chat } from "@tanstack/ai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { CorrectRequest, CorrectResponse } from "../../shared/api.ts";
 import type { Edit } from "../../shared/transcript.ts";
 import { database } from "./db.ts";
 import { env } from "./env.ts";
 import { HttpError } from "./http.ts";
 import { aiUse } from "./schema.ts";
+
+export const correctRequest = z.object({ paragraphs: z.array(z.string()).min(1), lang: z.string().nullable(), glossary: z.string().default("") });
+const answer = z.object({ edits: z.array(z.object({ p: z.number().int(), from: z.string(), to: z.string() })) });
 
 const BATCH_CHARS = 8000, PARALLEL = 4, MAX_CHARS = 600_000;
 
@@ -20,8 +26,7 @@ Rules:
 
 export async function correct(userId: string, body: CorrectRequest): Promise<CorrectResponse> {
   if (!env.ai.key) throw new HttpError(503, "ai-off");
-  const ps = body?.paragraphs;
-  if (!Array.isArray(ps) || !ps.length || !ps.every((p) => typeof p === "string") || (body.lang !== null && typeof body.lang !== "string")) throw new HttpError(400, "invalid");
+  const ps = body.paragraphs;
   if (ps.reduce((n, p) => n + p.length, 0) > MAX_CHARS) throw new HttpError(413, "too-large");
   await countUse(userId);
 
@@ -31,7 +36,7 @@ export async function correct(userId: string, body: CorrectRequest): Promise<Cor
     if (size + p.length > BATCH_CHARS && batches.at(-1)!.length) { batches.push([]); size = 0; }
     batches.at(-1)!.push(`[${i}] ${p}`); size += p.length;
   });
-  const head = `Language: ${body.lang ?? "unknown"}\nNames and terms: ${String(body.glossary ?? "").slice(0, 4000) || "none given"}\n\n`;
+  const head = `Language: ${body.lang ?? "unknown"}\nNames and terms: ${body.glossary.slice(0, 4000) || "none given"}\n\n`;
   const edits: Edit[][] = [];
   let next = 0;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
@@ -41,25 +46,18 @@ export async function correct(userId: string, body: CorrectRequest): Promise<Cor
 }
 
 async function ask(content: string): Promise<Edit[]> {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 120_000);
   try {
-    const res = await fetch(`${env.ai.url}/chat/completions`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.ai.key}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model: env.ai.model, max_tokens: 8000, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: SYSTEM }, { role: "user", content }],
-      }),
-      signal: AbortSignal.timeout(120_000),
+    const { edits } = await chat({
+      adapter: openaiCompatibleText(env.ai.model, { baseURL: env.ai.url, apiKey: env.ai.key!, api: "chat-completions", maxRetries: 1 }),
+      systemPrompts: [SYSTEM], messages: [{ role: "user", content }],
+      threadId: crypto.randomUUID(), outputSchema: answer, modelOptions: { max_tokens: 8000 }, abortController: stop,
     });
-    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 300)}`);
-    const out = await res.json() as { choices?: { message?: { content?: string } }[] };
-    const parsed = JSON.parse(out.choices?.[0]?.message?.content ?? "") as { edits?: Edit[] };
-    if (!Array.isArray(parsed.edits)) throw new Error("no edits in the answer");
-    return parsed.edits.filter((e) => e && Number.isInteger(e.p) && typeof e.from === "string" && typeof e.to === "string").map(({ p, from, to }) => ({ p, from, to }));
+    return edits;
   } catch (e) {
     console.error("ai:", e);
     throw new HttpError(502, "ai-failed");
-  }
+  } finally { clearTimeout(timer); }
 }
 
 async function countUse(userId: string) {

@@ -1,5 +1,6 @@
 import { canDecodeAudio, canEncodeAudio } from "mediabunny";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { canThread, hasRelaxedSimd } from "../engine/assets.ts";
 import { BEAM, threads } from "../engine/jobs.ts";
 import type { EngineEvent, Job } from "../engine/protocol.ts";
@@ -11,9 +12,10 @@ const CODECS = [["mp3", "mp3"], ["aac", "m4a, mp4, mov"], ["opus", "ogg, webm (W
 
 /** Phase 0 of the plan, on the device in your hand: what it supports and how fast it goes. */
 export function Diagnostics() {
-  const { t } = useI18n(), [rows, setRows] = useState<[string, string][]>([]), [log, setLog] = useState<string[]>([]), [busy, setBusy] = useState(false);
-  useEffect(() => {
-    void (async () => {
+  const { t, locale } = useI18n(), [log, setLog] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const { data: rows = [] } = useQuery({
+    queryKey: ["device", locale], networkMode: "always",
+    queryFn: async () => {
       const yes = (b: boolean) => (b ? t.yes : t.no);
       const est = await navigator.storage?.estimate?.();
       const r: [string, string][] = [
@@ -27,9 +29,9 @@ export function Diagnostics() {
         ["Free space", est?.quota ? `${Math.round((est.quota - (est.usage ?? 0)) / 1e6)} MB` : "?"],
       ];
       for (const [c, where] of CODECS) r.push([`Opens ${where}`, yes(await canDecodeAudio(c).catch(() => false))]);
-      setRows(r);
-    })();
-  }, [t]);
+      return r;
+    },
+  });
 
   const test = (source: Blob, name: string) => new Promise<void>((end) => {
     setBusy(true);

@@ -1,14 +1,14 @@
 // The microphone. Every two seconds the recording goes to IndexedDB, so closing the tab does not lose it.
 import { keepAwake } from "./awake.ts";
-import { signal } from "./signal.ts";
+import { createAtom } from "@tanstack/react-store";
 import { createNote, db } from "./store.ts";
 
 export interface RecorderState { phase: "off" | "starting" | "on" | "paused"; seconds: number; levels: number[] }
 const OFF: RecorderState = { phase: "off", seconds: 0, levels: [] };
-export const recorder = signal<RecorderState>(OFF);
+export const recorder = createAtom<RecorderState>(OFF);
 
 const MIMES = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
-const BARS = 48;
+export const BARS = 84;
 let session: { stop(keep: boolean): Promise<Blob | null>; pause(): void; resume(): void; startedAt: number; id: string; unlock(): void } | null = null;
 
 export async function startRecording(onCut: () => void) {
@@ -33,8 +33,8 @@ export async function startRecording(onCut: () => void) {
     writes = writes.then(() => d.put("recording", data, [id, n])).catch((e) => console.warn("recording not backed up:", e));
   };
 
-  const ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Float32Array(1024);
-  an.fftSize = 1024;
+  const ctx = new AudioContext(), an = ctx.createAnalyser(), buf = new Float32Array(8192);
+  an.fftSize = 8192; // at 48 kHz, 170 ms: no sound falls between two looks
   ctx.createMediaStreamSource(stream).connect(an);
   const awake = keepAwake();
   let unlock = () => {};
@@ -45,7 +45,7 @@ export async function startRecording(onCut: () => void) {
     if (rec.state !== "recording") return;
     an.getFloatTimeDomainData(buf);
     const rms = Math.sqrt(buf.reduce((s, v) => s + v * v, 0) / buf.length);
-    recorder.set({ phase: "on", seconds: seconds(), levels: [...recorder.get().levels, Math.min(100, Math.round(rms * 500))].slice(-BARS) });
+    recorder.set({ phase: "on", seconds: seconds(), levels: [...recorder.get().levels, Math.max(0, Math.min(100, Math.round(1.7 * (20 * Math.log10(rms + 1e-9) + 60))))].slice(-BARS) });
   }, 100);
 
   // A call, or the microphone unplugged: what there is becomes a note

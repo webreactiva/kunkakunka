@@ -1,6 +1,6 @@
-import { signal } from "./signal.ts";
+import { createAtom } from "@tanstack/react-store";
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
-export const toasts = signal<Toast[]>([]);
+export const toasts = createAtom<Toast[]>([]);
 let id = 0;
 export function toast(text: string, action?: Toast["action"], ms = action ? 12_000 : 5000) {
   const t = { id: ++id, text, action };

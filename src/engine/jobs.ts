@@ -1,7 +1,7 @@
 // The queue of transcriptions: one at a time, each in its own worker. Ending the worker gives all its memory back.
 import type { Paragraph } from "../../shared/transcript.ts";
 import { keepAwake } from "../lib/awake.ts";
-import { signal } from "../lib/signal.ts";
+import { createAtom } from "@tanstack/react-store";
 import { edit, localAudio, notes, setAudio } from "../lib/store.ts";
 import { canThread, isDownloaded } from "./assets.ts";
 import type { EngineErrorCode, EngineEvent, Job, SpeechLang } from "./protocol.ts";
@@ -18,7 +18,7 @@ export interface JobState {
   paragraphs: Paragraph[];
   error: EngineErrorCode | "storage" | "network" | null;
 }
-export const jobs = signal<ReadonlyMap<string, JobState>>(new Map());
+export const jobs = createAtom<ReadonlyMap<string, JobState>>(new Map());
 const START: JobState = { phase: "queued", asr: true, done: 0, lang: null, paragraphs: [], error: null };
 
 const queue: { id: string; lang: SpeechLang | "auto" | null }[] = [];
@@ -63,7 +63,7 @@ async function next() {
 async function start(id: string, lang: SpeechLang | "auto" | null, end: () => void) {
   const fail = (error: JobState["error"]) => { update(id, { phase: "error", error }); end(); };
   const mine = () => current?.id === id && current.end === end;
-  const note = notes.get().get(id);
+  const note = notes.get(id);
   if (!note) return end();
   update(id, { ...START, asr: lang !== null, phase: "starting" });
   let source = await localAudio(id);
@@ -88,7 +88,7 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
       case "words": paragraphs = [...paragraphs.slice(0, e.from), ...e.paragraphs]; return update(id, { paragraphs });
       case "error": console.error("engine:", e.detail); return fail(e.code);
       case "done": {
-        const n = notes.get().get(id);
+        const n = notes.get(id);
         if (!n) return end();
         try {
           if (e.audio && !n.local?.ready) await setAudio(id, e.audio);

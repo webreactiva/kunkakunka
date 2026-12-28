@@ -1,31 +1,27 @@
+import { useLiveQuery } from "@tanstack/react-db";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useSelector } from "@tanstack/react-store";
+import { Check, Cloud, Login, Refresh, WarningDiamond, Wifi } from "pixelarticons/react";
+import type { ReactNode } from "react";
 import { errorText, useI18n } from "../i18n/index.ts";
-import { useSignal } from "../lib/signal.ts";
+import { codeOf } from "../lib/net.ts";
 import { notes, user } from "../lib/store.ts";
-import { isPending, sync, syncState } from "../lib/sync.ts";
-
-export function useOnline() {
-  const [on, set] = useState(navigator.onLine);
-  useEffect(() => {
-    const f = () => set(navigator.onLine);
-    addEventListener("online", f); addEventListener("offline", f);
-    return () => { removeEventListener("online", f); removeEventListener("offline", f); };
-  }, []);
-  return on;
-}
+import { isPending, syncQuery } from "../lib/sync.ts";
 
 export function SyncStatus() {
-  const { t } = useI18n(), u = useSignal(user), s = useSignal(syncState), all = useSignal(notes), online = useOnline();
-  if (!u) return <p className="sync"><Link to="/signin">{t.signIn}</Link></p>;
-  const pending = [...all.values()].filter(isPending).length;
-  if (s.error === "unauthorized") return <p className="sync bad">{t.sessionEnded} <Link to="/signin">{t.signIn}</Link></p>;
-  if (!online || s.error === "network") return <p className="sync">{t.offline}</p>;
-  if (s.error) return <p className="sync bad">{errorText(s.error)}</p>;
+  const { t } = useI18n(), u = useSelector(user), s = useQuery(syncQuery(u)), { data } = useLiveQuery(notes);
+  const line = (icon: ReactNode, text: ReactNode, bad = false) => <p className={bad ? "sync bad" : "sync"}>{icon}<span>{text}</span></p>;
+  if (!u) return <p className="sync"><Login /><Link to="/signin">{t.signIn}</Link></p>;
+  const pending = data.filter(isPending).length, error = s.error && codeOf(s.error);
+  if (error === "unauthorized") return line(<WarningDiamond />, <>{t.sessionEnded} <Link to="/signin">{t.signIn}</Link></>, true);
+  if (s.isPaused || error === "network") return line(<Wifi />, t.offline);
+  if (error) return line(<WarningDiamond />, errorText(error), true);
   return (
     <p className="sync">
-      {s.busy && pending ? t.syncing : pending ? t.pending(pending) : t.synced}
-      {!s.busy && <button className="plain" onClick={() => void sync()}>{t.syncNow}</button>}
+      {pending ? <Cloud /> : <Check />}
+      <span>{s.isFetching && pending ? t.syncing : pending ? t.pending(pending) : t.synced}</span>
+      <button aria-label={t.syncNow} title={t.syncNow} onClick={() => void s.refetch()}><Refresh /></button>
     </p>
   );
 }

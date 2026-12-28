@@ -1,4 +1,4 @@
-import { signal, useSignal } from "../lib/signal.ts";
+import { createAtom, useSelector } from "@tanstack/react-store";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
 
@@ -7,15 +7,14 @@ export const LOCALES = { en: { name: "English", messages: en }, es: { name: "Esp
 export type Locale = keyof typeof LOCALES;
 const KEY = "locale";
 
+/** English, until someone chooses another language here. */
 function initial(): Locale {
-  if (typeof window === "undefined") return "en";
-  const wanted = [localStorage.getItem(KEY), ...navigator.languages];
-  for (const l of wanted) { const c = l?.slice(0, 2); if (c && c in LOCALES) return c as Locale; }
-  return "en";
+  const l = typeof window === "undefined" ? null : localStorage.getItem(KEY);
+  return l && l in LOCALES ? (l as Locale) : "en";
 }
-export const locale = signal<Locale>(initial());
+export const locale = createAtom<Locale>(initial());
 
 export function setLocale(l: Locale) { localStorage.setItem(KEY, l); locale.set(l); }
 export const messages = () => LOCALES[locale.get()].messages;
-export function useI18n() { const l = useSignal(locale); return { t: LOCALES[l].messages, locale: l }; }
+export function useI18n() { const l = useSelector(locale); return { t: LOCALES[l].messages, locale: l }; }
 export const errorText = (code: string) => messages().errors[code] ?? messages().errors.server;

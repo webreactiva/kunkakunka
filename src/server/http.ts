@@ -1,3 +1,4 @@
+import { createMiddleware } from "@tanstack/react-start";
 import type { ApiError } from "../../shared/api.ts";
 import { auth } from "./auth.ts";
 
@@ -7,22 +8,22 @@ export class HttpError extends Error {
   constructor(status: number, code: ApiError) { super(code); this.status = status; this.code = code; }
 }
 
-type Ctx = { request: Request; params: Record<string, string> };
-type Handler = (c: { request: Request; userId: string; params: Record<string, string> }) => Promise<unknown>;
+export const json = (body: unknown, status = 200) => Response.json(body ?? null, { status, headers: { "cache-control": "no-store" } });
 
-/** A JSON endpoint for a signed-in user. */
-export const api = (handler: Handler) => async ({ request, params }: { request: Request; params: object }): Promise<Response> => {
-  try {
-    const s = await (await auth()).api.getSession({ headers: request.headers });
-    if (!s) throw new HttpError(401, "unauthorized");
-    const out = await handler({ request, userId: s.user.id, params: params as Ctx["params"] });
-    return out instanceof Response ? out : Response.json(out ?? null, { headers: { "cache-control": "no-store" } });
-  } catch (e) {
-    if (e instanceof HttpError) return Response.json({ error: e.code }, { status: e.status });
+/** Errors as JSON, with a code the screens know how to explain. */
+const errors = createMiddleware().server(async ({ next }) => {
+  try { return await next(); } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.code }, e.status);
     console.error(e);
-    return Response.json({ error: "server" }, { status: 500 });
+    return json({ error: "server" }, 500);
   }
-};
+});
+/** For signed-in users only. The handlers get their `userId`. */
+export const signedIn = createMiddleware().middleware([errors]).server(async ({ next, request }) => {
+  const s = await (await auth()).api.getSession({ headers: request.headers });
+  if (!s) throw new HttpError(401, "unauthorized");
+  return next({ context: { userId: s.user.id } });
+});
 
 /** The body, never reading more than the limit. */
 export async function readBody(request: Request, limit: number): Promise<Buffer> {

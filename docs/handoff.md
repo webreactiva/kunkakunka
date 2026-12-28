@@ -7,8 +7,9 @@ Estado del producto a 28 de diciembre de 2026. Parte del handoff del experimento
 | Tema | Decisión |
 |---|---|
 | Propósito | Tomar notas de voz, transcribirlas en el dispositivo y guardarlas en la cuenta |
-| Idiomas | Interfaz en inglés y español. Transcribe inglés, español, italiano y portugués, y detecta cuál |
-| Framework | TanStack Start, en modo SPA |
+| Idiomas | Interfaz en inglés por defecto, con el español como opción. Transcribe inglés, español, italiano y portugués, y detecta cuál |
+| Framework | TanStack Start, en modo SPA, con Router, DB, Query, Store, Form, Virtual, Hotkeys, Pacer y AI |
+| Diseño | La pantalla de una grabadora: píxeles negros sobre amarillo, o amarillos sobre negro de noche. Iconos de Pixelarticons (MIT) |
 | Base de datos | SQLite propio. Con `DATABASE_URL=libsql://…` pasa a Turso |
 | Qué se guarda en la cuenta | Texto y audio comprimido (Opus, 24 kbps) |
 | Acceso | Better Auth con enlace por correo |
@@ -22,6 +23,8 @@ Decisiones tomadas al construirlo, que se pueden cambiar:
 - **Se puede usar sin cuenta.** Al entrar, las notas del navegador pasan a la cuenta. Al salir, se quitan del navegador.
 - **Si una nota cambia en dos dispositivos, no se pierde nada**: queda la del servidor y la otra se guarda como copia.
 - **El enlace del correo se puede pegar en la aplicación.** En iPhone, una PWA instalada no comparte la sesión con Safari, y el enlace se abre en Safari.
+- **Los atajos llevan siempre una tecla modificadora**, para no chocar con lectores de pantalla ni con el control por voz.
+- **TanStack DB va en versión candidata (1.0.0-rc).** Está aislada en `src/lib/store.ts`; las notas siguen en IndexedDB con el mismo formato.
 - **La IA devuelve cambios sueltos**, no el texto entero: sale más barato, se revisan uno a uno y las palabras conservan su tiempo.
 
 ## Medido
@@ -33,8 +36,10 @@ Contenedor de 4 núcleos sin GPU, Chromium sin ventana, tinyasr `39021c5`.
 | 74 min, 4 hilos, `beam` 4, transcribiendo y comprimiendo | 243 s, pico de 441 MB, WER 11,4 % |
 | El núcleo del experimento, un hilo y sin comprimir | 476 s, 359 MB, 11,4 % |
 | Los 5 primeros minutos: 4 hilos con `beam` 4 / `beam` 1 / un hilo con `beam` 4 | 15,7 / 15,1 / 32,1 s |
-| Abrir en el editor una nota de 10.564 palabras | 0,2 s; escribir no se atasca |
-| IA sobre 2.605 palabras (`~openai/gpt-luna-latest`) | 16 s, 39 cambios válidos. No se ha medido cuánto baja el WER |
+| Abrir en el editor una nota de 10.564 palabras | 0,3 s; escribir no se atasca |
+| IA sobre 2.605 palabras (`~openai/gpt-luna-latest`) | 16 s, 41 cambios válidos. No se ha medido cuánto baja el WER |
+
+La página principal pesa unos 245 kB comprimida; TanStack DB es unos 75. Se baja una vez y queda en el dispositivo.
 
 ## Estado de las fases
 

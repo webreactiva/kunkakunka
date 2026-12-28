@@ -6,6 +6,9 @@ const PARTS = [
   ["YODAS v3", "https://huggingface.co/datasets/espnet/yodas3", "CC BY 3.0"],
   ["Silero VAD", "https://github.com/snakers4/silero-vad", "MIT"],
   ["Mediabunny", "https://mediabunny.dev", "MPL-2.0"],
+  ["TanStack", "https://tanstack.com", "MIT"],
+  ["Pixelarticons", "https://pixelarticons.com", "MIT"],
+  ["Departure Mono", "https://departuremono.com", "OFL-1.1"],
   ["Atkinson Hyperlegible Next", "https://www.brailleinstitute.org/freefont/", "OFL-1.1"],
 ] as const;
 

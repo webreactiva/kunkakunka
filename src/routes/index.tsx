@@ -1,5 +1,3 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useI18n } from "../i18n/index.ts";
-
+import { Home } from "../ui/Home.tsx";
 export const Route = createFileRoute("/")({ component: Home });
-function Home() { return <p className="pick">{useI18n().t.pickNote}</p>; }

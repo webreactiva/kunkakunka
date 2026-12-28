@@ -4,7 +4,7 @@ Notas de voz que se transcriben en tu dispositivo. [In English](README.md).
 
 Graba una nota o abre un audio o un vídeo. El texto se saca dentro del navegador con [tinyasr](https://github.com/dkaraush/tinyasr): ningún servidor oye tu audio para transcribirlo. Lo corriges oyendo cada palabra. Si quieres, entras en tu cuenta y tus notas aparecen en tus otros dispositivos.
 
-Es una PWA que se instala, funciona sin conexión y está en español e inglés. Transcribe español, inglés, italiano y portugués.
+Es una PWA que se instala, funciona sin conexión y está en inglés, con el español como opción. Transcribe español, inglés, italiano y portugués.
 
 ## Qué puedes esperar
 

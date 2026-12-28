@@ -1,4 +1,8 @@
+import { eq, useLiveQuery } from "@tanstack/react-db";
+import { useHotkey, useFormatForAria } from "@tanstack/react-hotkeys";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Copy, Download, MoreHorizontal, Reload, RobotFace, Search, Trash, Undo } from "pixelarticons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainText, toSrt, type Paragraph } from "../../shared/transcript.ts";
 import { downloadSize, isDownloaded } from "../engine/assets.ts";
@@ -6,29 +10,31 @@ import { cancel, jobs, threads, transcribe, type JobState } from "../engine/jobs
 import { SPEECH_LANGS, type SpeechLang } from "../engine/protocol.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
-import { useSignal } from "../lib/signal.ts";
+import { useSelector } from "@tanstack/react-store";
+import { KEYS } from "../lib/keys.ts";
 import { edit, localAudio, notes, remove, type Note } from "../lib/store.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
-import { noteTitle } from "./App.tsx";
+import { noteTitle } from "./NoteList.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { Player, type PlayerHandle } from "./Player.tsx";
 import { Transcript } from "./Transcript.tsx";
 
 export function NotePage({ id }: { id: string }) {
-  const { t } = useI18n(), n = useSignal(notes).get(id);
-  return n && !n.deleted ? <Open n={n} /> : <section className="page"><Back /><p>{t.noteGone}</p></section>;
+  const { t } = useI18n(), { data, isReady } = useLiveQuery({ query: (q) => q.from({ n: notes }).where(({ n }) => eq(n.id, id)).findOne() }), n = data as Note | undefined;
+  if (n && !n.deleted) return <Open n={n} />;
+  return isReady && <section className="page"><Back /><p>{t.noteGone}</p></section>;
 }
-export const Back = () => <Link to="/" className="back">{useI18n().t.back}</Link>;
+export const Back = () => <Link to="/" className="back"><ArrowLeft />{useI18n().t.back}</Link>;
 
 function Open({ n }: { n: Note }) {
-  const { t, locale } = useI18n(), job = useSignal(jobs).get(n.id), navigate = useNavigate();
+  const { t, locale } = useI18n(), job = useSelector(jobs).get(n.id), navigate = useNavigate();
   const player = useRef<PlayerHandle>(null), [now, setNow] = useState(-1), [panel, setPanel] = useState<"find" | "ai" | null>(null);
   const history = useRef<Paragraph[][]>([]), [steps, setSteps] = useState(0);
-  const src = useAudio(n);
+  const src = useAudio(n), aria = useFormatForAria();
 
   const change = useCallback((next: Paragraph[]) => {
-    const cur = notes.get().get(n.id)?.paragraphs;
+    const cur = notes.get(n.id)?.paragraphs;
     if (!cur) return;
     history.current.push(cur); setSteps(history.current.length);
     void edit(n.id, { paragraphs: next }).catch(() => toast(errorText("storage")));
@@ -38,18 +44,17 @@ function Open({ n }: { n: Note }) {
     setSteps(history.current.length);
     if (last) void edit(n.id, { paragraphs: last });
   }, [n.id]);
+  // After moving along the wave, the text goes to the same place
+  const show = useCallback((s: number) => {
+    const i = notes.get(n.id)?.paragraphs?.findLastIndex((p) => p[0][1] <= s) ?? -1;
+    if (i >= 0) document.querySelectorAll(".transcript .block")[i]?.scrollIntoView();
+  }, [n.id]);
   const play = useCallback((s: number) => player.current?.playFrom(s), []);
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if ((e.target as Element).closest("input, textarea, dialog")) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
-      if (mod && e.key === "h") { e.preventDefault(); setPanel("find"); }
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [undo]);
+  // Inside a text box, Ctrl+Z is the box's own
+  useHotkey(KEYS.undo, undo, { ignoreInputs: true, enabled: steps > 0 });
+  useHotkey(KEYS.find, () => setPanel("find"), { enabled: panel === null });
+  useHotkey(KEYS.play, () => player.current?.toggle());
 
   const title = noteTitle(n, t.untitled), name = fileName(title), text = n.paragraphs?.length ? n.paragraphs : null;
   const busy = job && job.phase !== "error";
@@ -71,18 +76,18 @@ function Open({ n }: { n: Note }) {
           {n.lang && <span>{t.langs[n.lang] ?? n.lang}</span>}
           {text && <span>{t.words(text.reduce((s, p) => s + p.length, 0))}</span>}
         </p>
-        {src && <Player ref={player} src={src} peaks={n.peaks} duration={n.duration} onTime={setNow} />}
+        {src && <Player ref={player} src={src} peaks={n.peaks} duration={n.duration} onTime={setNow} onSeek={show} />}
         {!src && !n.local && !n.remote && <p className="hint">{t.audioElsewhere}</p>}
         {text && !(busy && job.asr) && (
-          <div className="tools">
-            <button onClick={() => void copy()}>{t.copy}</button>
-            <button aria-expanded={panel === "find"} onClick={() => setPanel(panel === "find" ? null : "find")}>{t.find}</button>
-            <button onClick={() => setPanel("ai")}>{t.aiFix}</button>
-            <button onClick={undo} disabled={!steps}>{t.undo}</button>
+          <div className="keys tools">
+            <button aria-label={t.copy} onClick={() => void copy()}><Copy />{t.copyShort}</button>
+            <button aria-label={t.find} aria-expanded={panel === "find"} aria-keyshortcuts={aria(KEYS.find)} onClick={() => setPanel(panel === "find" ? null : "find")}><Search />{t.findShort}</button>
+            <button aria-label={t.aiFix} onClick={() => setPanel("ai")}><RobotFace />{t.aiShort}</button>
+            <button onClick={undo} disabled={!steps} aria-keyshortcuts={aria(KEYS.undo)}><Undo />{t.undo}</button>
             <More>
-              <button onClick={() => download(new Blob([plainText(text) + "\n"], { type: "text/plain" }), `${name}.txt`)}>{t.downloadTxt}</button>
-              <button onClick={() => download(new Blob([toSrt(text)], { type: "application/x-subrip" }), `${name}.srt`)}>{t.downloadSrt}</button>
-              <button onClick={() => void saveAudio()}>{t.downloadAudio}</button>
+              <button onClick={() => download(new Blob([plainText(text) + "\n"], { type: "text/plain" }), `${name}.txt`)}><Download />{t.downloadTxt}</button>
+              <button onClick={() => download(new Blob([toSrt(text)], { type: "application/x-subrip" }), `${name}.srt`)}><Download />{t.downloadSrt}</button>
+              <button onClick={() => void saveAudio()}><Download />{t.downloadAudio}</button>
               <Again n={n} />
               <DeleteButton n={n} onDone={() => void navigate({ to: "/" })} />
             </More>
@@ -140,21 +145,21 @@ function More({ children }: { children: React.ReactNode }) {
     addEventListener("pointerdown", close); addEventListener("keydown", close);
     return () => { removeEventListener("pointerdown", close); removeEventListener("keydown", close); };
   }, []);
-  return <details className="more" ref={ref} onClick={(e) => { if ((e.target as Element).closest("button")) ref.current!.open = false; }}><summary>{t.more}</summary><div>{children}</div></details>;
+  return <details className="more" ref={ref} onClick={(e) => { if ((e.target as Element).closest("button")) ref.current!.open = false; }}><summary><MoreHorizontal />{t.more}</summary><div>{children}</div></details>;
 }
 
 function DeleteButton({ n, onDone }: { n: Note; onDone: () => void }) {
   const { t } = useI18n();
-  return <button className="danger" onClick={() => { if (confirm(t.deleteNoteAsk)) { cancel(n.id); void remove(n.id); onDone(); } }}>{t.deleteNote}</button>;
+  return <button className="danger" onClick={() => { if (confirm(t.deleteNoteAsk)) { cancel(n.id); void remove(n.id); onDone(); } }}><Trash />{t.deleteNote}</button>;
 }
 function Again({ n }: { n: Note }) {
   const { t } = useI18n();
-  return <button onClick={() => { if (confirm(t.transcribeAgainAsk)) void edit(n.id, { paragraphs: null }); }}>{t.transcribeAgain}</button>;
+  return <button onClick={() => { if (confirm(t.transcribeAgainAsk)) void edit(n.id, { paragraphs: null }); }}><Reload />{t.transcribeAgain}</button>;
 }
 
 function Ask({ n }: { n: Note }) {
-  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), [have, setHave] = useState(true);
-  useEffect(() => { void isDownloaded(threads()).then(setHave); }, []);
+  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto");
+  const { data: have = true } = useQuery({ queryKey: ["model"], queryFn: () => isDownloaded(threads()), networkMode: "always", staleTime: 0 });
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); transcribe(n.id, lang); }}>
       <label>{t.spokenLang}
@@ -175,7 +180,7 @@ function Progress({ id, job }: { id: string; job: JobState }) {
   const text = job.phase === "queued" ? t.queued : job.phase === "download" ? t.downloading(p) : !job.asr ? t.compressing : job.phase === "starting" ? t.starting : t.transcribing(p);
   return (
     <div className="progress">
-      <label>{text}{job.lang && <> · {t.heardLang(t.langs[job.lang])}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>
+      <label>{text}{job.lang && <>. {t.heardLang(t.langs[job.lang])}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>
       {job.asr && <button onClick={() => cancel(id)}>{t.cancel}</button>}
     </div>
   );

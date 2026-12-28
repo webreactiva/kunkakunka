@@ -98,7 +98,9 @@ describe("AI", () => {
       const text = JSON.parse(String(init.body)).messages[1].content as string;
       bodies.push(text);
       const p = Number(text.match(/\[(\d+)\]/)![1]);
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ edits: [{ p, from: "a", to: "b", extra: 1 }, { p: "x" }] }) } }] });
+      const content = JSON.stringify({ edits: [{ p, from: "a", to: "b", extra: 1 }] });
+      const chunk = (choice: object) => `data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", created: 1, model: "x", choices: [{ index: 0, finish_reason: null, delta: {}, ...choice }] })}\n\n`;
+      return new Response(chunk({ delta: { role: "assistant", content } }) + chunk({ finish_reason: "stop" }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
     });
     const paragraphs = Array.from({ length: 4 }, () => "palabra ".repeat(700));
     const r = await correct(A, { paragraphs, lang: "es", glossary: "Claude" });

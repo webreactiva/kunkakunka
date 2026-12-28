@@ -3,6 +3,6 @@ import { NotFound } from "./ui/NotFound.tsx";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  return createRouter({ routeTree, defaultPreload: false, defaultNotFoundComponent: NotFound });
+  return createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true, defaultNotFoundComponent: NotFound });
 }
 declare module "@tanstack/react-router" { interface Register { router: ReturnType<typeof getRouter> } }

@@ -1,44 +1,44 @@
+import { useForm } from "@tanstack/react-form";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Mail } from "pixelarticons/react";
+import { useEffect, useRef } from "react";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { requestLink, signInWith } from "../lib/account.ts";
 import { codeOf } from "../lib/net.ts";
 import { Back } from "./NotePage.tsx";
 
 export function SignIn({ token }: { token?: string }) {
-  const { t } = useI18n(), navigate = useNavigate();
-  const [email, setEmail] = useState(""), [link, setLink] = useState(""), [sent, setSent] = useState(""), [busy, setBusy] = useState(!!token), [error, setError] = useState("");
-  const used = useRef(false);
+  const { t } = useI18n(), navigate = useNavigate(), used = useRef(false);
+  const enter = useMutation({
+    mutationFn: signInWith, networkMode: "always",
+    onSuccess: () => navigate({ to: "/", replace: true }),
+    onError: () => navigate({ to: "/signin", replace: true }),
+  });
+  const ask = useMutation({ mutationFn: requestLink, networkMode: "always" });
+  const email = useForm({ defaultValues: { email: "" }, onSubmit: ({ value }) => ask.mutateAsync(value.email).catch(() => {}) });
+  const paste = useForm({ defaultValues: { link: "" }, onSubmit: ({ value }) => enter.mutateAsync(value.link).catch(() => {}) });
+  useEffect(() => { if (token && !used.current) { used.current = true; enter.mutate(token); } }, [token]);
 
-  const enter = async (l: string) => {
-    setBusy(true); setError("");
-    try { await signInWith(l); void navigate({ to: "/", replace: true }); }
-    catch (e) { setError(codeOf(e) === "network" ? errorText("network") : t.badLink); setBusy(false); void navigate({ to: "/signin", replace: true }); }
-  };
-  useEffect(() => { if (token && !used.current) { used.current = true; void enter(token); } }, [token]);
-
-  if (token && busy) return <section className="page"><p role="status">{t.signingIn}</p></section>;
+  if (token && !enter.isError) return <section className="page"><p role="status">{t.signingIn}</p></section>;
+  const error = ask.isError ? errorText(codeOf(ask.error)) : enter.isError ? (["network", "slow-down"].includes(codeOf(enter.error)) ? errorText(codeOf(enter.error)) : t.badLink) : "";
   return (
     <section className="page">
       <Back />
       <h1>{t.signIn}</h1>
       <p>{t.signInWhy}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      <form onSubmit={async (e) => {
-        e.preventDefault(); setBusy(true); setError("");
-        try { await requestLink(email); setSent(email); } catch (x) { setError(errorText(codeOf(x))); }
-        setBusy(false);
-      }}>
-        <label>{t.email}<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button className="main" disabled={busy}>{t.sendLink}</button>
+      <form onSubmit={(e) => { e.preventDefault(); enter.reset(); void email.handleSubmit(); }}>
+        <email.Field name="email" children={(f) => <label>{t.email}<input type="email" required autoComplete="email" value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} /></label>} />
+        <button className="main" disabled={ask.isPending}><Mail />{t.sendLink}</button>
       </form>
-      {sent && (
+      {ask.isSuccess && (
         <>
-          <p role="status">{t.linkSent(sent)}</p>
-          <form onSubmit={(e) => { e.preventDefault(); void enter(link); }}>
+          <p role="status">{t.linkSent(ask.variables)}</p>
+          <form onSubmit={(e) => { e.preventDefault(); void paste.handleSubmit(); }}>
             <p className="hint">{t.pasteLink}</p>
-            <label>{t.pasteLabel}<input required value={link} onChange={(e) => setLink(e.target.value)} autoComplete="off" /></label>
-            <button disabled={busy}>{t.enter}</button>
+            <paste.Field name="link" children={(f) => <label>{t.pasteLabel}<input required value={f.state.value} onChange={(e) => f.handleChange(e.target.value)} autoComplete="off" /></label>} />
+            <button disabled={enter.isPending}>{t.enter}</button>
           </form>
         </>
       )}

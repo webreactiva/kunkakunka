@@ -1,7 +1,7 @@
 import type { ApiError } from "../../shared/api.ts";
 
 export class NetError extends Error {
-  code: ApiError | "network" | "server";
+  code: ApiError | "network" | "server" | "slow-down";
   constructor(code: NetError["code"]) { super(code); this.code = code; }
 }
 /** Calls the API. Statuses in `ok` are returned; the rest are thrown as NetError. */

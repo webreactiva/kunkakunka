@@ -4,7 +4,7 @@ Voice notes, transcribed on your own device. [En español](README.es.md).
 
 Record a note or open an audio or video file. The text is made inside the browser with [tinyasr](https://github.com/dkaraush/tinyasr): no server hears your audio to transcribe it. Correct it while you listen to each word. If you want, sign in and your notes follow you to your other devices.
 
-It is an installable PWA, works offline, and speaks English and Spanish. It transcribes English, Spanish, Italian and Portuguese.
+It is an installable PWA, works offline, and is in English, with Spanish as an option. It transcribes English, Spanish, Italian and Portuguese.
 
 ## What to expect
 
@@ -75,4 +75,4 @@ pnpm build && pnpm check && pnpm test && pnpm e2e
 
 GPL-3.0 or later, as tinyasr and its models are. If you distribute it, or a version of it, publish its source. The page links to the exact commit it is running (`SOURCE_URL`, `SOURCE_COMMIT`).
 
-It includes or uses: [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later), trained mostly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0); [Silero VAD](https://github.com/snakers4/silero-vad) (MIT); [Mediabunny](https://mediabunny.dev) (MPL-2.0); Atkinson Hyperlegible Next (OFL-1.1). The sample is a public domain recording of John F. Kennedy.
+It includes or uses: [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later), trained mostly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0); [Silero VAD](https://github.com/snakers4/silero-vad) (MIT); [Mediabunny](https://mediabunny.dev) (MPL-2.0); the [TanStack](https://tanstack.com) libraries and [Pixelarticons](https://pixelarticons.com) (MIT); Atkinson Hyperlegible Next and [Departure Mono](https://departuremono.com) (OFL-1.1). The sample is a public domain recording of John F. Kennedy.

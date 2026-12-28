@@ -1,16 +1,22 @@
-import { createRootRoute, HeadContent, Scripts, useHydrated } from "@tanstack/react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createRootRoute, HeadContent, retainSearchParams, Scripts, useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { App } from "../ui/App.tsx";
+import { client } from "../lib/query.ts";
 import css from "../styles.css?url";
 
 export const Route = createRootRoute({
+  // The search of the list, kept while moving between notes
+  validateSearch: (s: Record<string, unknown>): { q?: string } => (s.q === undefined || s.q === "" ? {} : { q: String(s.q) }),
+  search: { middlewares: [retainSearchParams(["q"])] },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "kunkakunka" },
-      { name: "description", content: "Voice notes, transcribed on your own device. Notas de voz que se transcriben en tu dispositivo." },
-      { name: "theme-color", content: "#ffd21f" },
+      { name: "description", content: "Voice notes, transcribed on your own device." },
+      { name: "theme-color", content: "#ffd21f", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#0c0b08", media: "(prefers-color-scheme: dark)" },
       { name: "apple-mobile-web-app-title", content: "kunkakunka" },
     ],
     links: [
@@ -34,4 +40,4 @@ function Document({ children }: { children: ReactNode }) {
 }
 
 // Everything depends on this browser (its notes, its language): the prerendered page is just the frame
-function Root() { return useHydrated() ? <App /> : null; }
+function Root() { return useHydrated() ? <QueryClientProvider client={client}><App /></QueryClientProvider> : null; }

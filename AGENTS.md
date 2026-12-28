@@ -5,17 +5,35 @@ Voice notes PWA. TanStack Start (React, SPA mode), Better Auth, SQLite or Turso 
 ## Map
 
 - `src/engine/`: the transcription, without interface. `engine.worker.ts` decodes, resamples, transcribes and compresses in chunks; `tinyasr.ts` is the C API and its threads; `jobs.ts`, the queue the screens use.
-- `src/lib/`: the device. `store.ts` (IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`.
+- `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts).
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
-- `src/ui/`, `src/routes/`: the screens. `src/i18n/`: every text, in both languages.
+- `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.
 - `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
 - `serve.mjs`, `serve.config.mjs`: production server, headers and CSP. `src/sw.ts`: service worker.
+
+## TanStack
+
+Use what is already here before writing a helper or adding a library:
+
+- **DB** for the notes (`useLiveQuery`), **Store** atoms for the rest of the state of the device (recorder, jobs, user, language), **Query** for what comes from the server or takes time, **Form**, **Hotkeys**, **Pacer** and **Virtual** (the list of notes).
+- **Router**: the search of the list is in the address (`?q=`). **Start**: API routes with the `signedIn` middleware. **AI**: `src/server/correct.ts`.
+- No server functions: their addresses change with each build, and an installed app may still be running the previous one.
+- The transcript is not virtualised on purpose: it would break the browser's own search, selecting it all and screen readers.
+- Their guides are in `node_modules/@tanstack/*/skills`.
+
+## Look
+
+The screen of a recorder: black pixels on yellow by day, yellow on black at night.
+
+- The real wave of each note, drawn in cells of 4 px, is the signature. Red means recording, nothing else.
+- Icons: only `pixelarticons` (MIT), at 24 px or a multiple. Departure Mono for the name, page titles and clocks, at multiples of 11 px. The rest, Atkinson Hyperlegible Next.
+- Square corners. One `.main` button per place. No cards, shadows or decorative labels.
 
 ## Rules
 
 - **The audio is never sent anywhere to be transcribed**, and the page only talks to its own server. The e2e tests "offline…" and "the page cannot talk to other servers" hold that promise: do not weaken them.
 - Never hold a whole decoded audio in memory.
-- Text on screen goes in `src/i18n/en.ts` and `es.ts`, never in a component. Emails: `src/server/mail.ts`.
+- The app starts in English, whatever the browser says; people choose Spanish in the header or in settings. Text on screen goes in `src/i18n/en.ts` and `es.ts`, never in a component. Emails: `src/server/mail.ts`.
 - Do not promise what was not measured. `scripts/bench.mjs` measures time and memory.
 - No built-in list of corrections and no vocabulary hints to tinyasr: tested, they do not generalise.
 - tinyasr is pinned to a commit with hashes in `shared/asr-assets.json`. To update it, change both and measure again.

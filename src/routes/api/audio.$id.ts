@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { api } from "../../server/http.ts";
+import { json, signedIn } from "../../server/http.ts";
 import { checkId, finishAudio, readAudio } from "../../server/notes.ts";
 
 export const Route = createFileRoute("/api/audio/$id")({
   server: {
+    middleware: [signedIn],
     handlers: {
-      GET: api(async ({ request, userId, params }) => readAudio(userId, checkId(params.id), request.headers.get("range"))),
+      GET: async ({ request, context, params }) => readAudio(context.userId, checkId(params.id), request.headers.get("range")),
       // All the pieces are up
-      POST: api(async ({ userId, params }) => finishAudio(userId, checkId(params.id))),
+      POST: async ({ context, params }) => json(await finishAudio(context.userId, checkId(params.id))),
     },
   },
 });

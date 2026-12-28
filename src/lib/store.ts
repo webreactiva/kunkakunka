@@ -1,7 +1,8 @@
-// The notes of this device. IndexedDB is the truth; `notes` is its copy in memory, for the screens.
+// The notes of this device. IndexedDB keeps them; the screens read them through a TanStack DB collection.
 import { openDB, type DBSchema } from "idb";
 import type { AudioRef, NoteData } from "../../shared/api.ts";
-import { signal } from "./signal.ts";
+import { createCollection } from "@tanstack/react-db";
+import { createAtom } from "@tanstack/react-store";
 
 export interface Note extends NoteData {
   id: string;
@@ -30,50 +31,66 @@ export const db = () => (opening ??= openDB<Schema>("kunkakunka", 1, {
   upgrade(d) { for (const s of ["notes", "audio", "recording", "kv"] as const) d.createObjectStore(s); },
 }));
 
-export const notes = signal<ReadonlyMap<string, Note>>(new Map());
-export const user = signal<User | null>(null);
-export const loaded = signal(false);
+export const user = createAtom<User | null>(null);
+export const loaded = createAtom(false);
+
+// Fills the collection from IndexedDB, and confirms in it what has been written there
+type Change = { type: "insert" | "update"; value: Note } | { type: "delete"; key: string };
+let confirmed: (c: Change) => void = () => {};
 // Other tabs of the same browser
 const channel = typeof window !== "undefined" && "BroadcastChannel" in window ? new BroadcastChannel("notes") : null;
 
-export async function load() {
-  const d = await db();
-  user.set(((await d.get("kv", "user")) as User | undefined) ?? null);
-  notes.set(new Map((await d.getAll("notes")).map((n) => [n.id, n])));
-  loaded.set(true);
-  channel?.addEventListener("message", async ({ data: id }) => {
-    const n = await d.get("notes", id), m = new Map(notes.get());
-    if (n) m.set(id, n); else m.delete(id);
-    notes.set(m);
-  });
-}
+const put = async (n: Note) => { await (await db()).put("notes", n, n.id); channel?.postMessage(n.id); };
 
-/** What the current user sees, newest first. */
-export const visible = (all: ReadonlyMap<string, Note>, u: User | null) =>
-  [...all.values()].filter((n) => !n.deleted && (n.owner === null || n.owner === u?.id)).sort((a, b) => b.createdAt - a.createdAt);
+/** A change shows at once. If the browser has no space to keep it, it is undone and the promise fails. */
+export const notes = createCollection<Note, string>({
+  id: "notes", getKey: (n) => n.id, startSync: false, gcTime: 0,
+  sync: {
+    rowUpdateMode: "full",
+    sync({ begin, write, commit, markReady, collection }) {
+      confirmed = (c) => { begin(); write(c); commit(); };
+      const other = async ({ data: id }: MessageEvent<string>) => {
+        const n = await (await db()).get("notes", id), had = collection.has(id);
+        if (n) confirmed({ type: had ? "update" : "insert", value: n }); else if (had) confirmed({ type: "delete", key: id });
+      };
+      void (async () => {
+        const all = await (await db()).getAll("notes");
+        begin(); for (const value of all) write({ type: "insert", value }); commit();
+        markReady();
+        channel?.addEventListener("message", other);
+      })();
+      return () => channel?.removeEventListener("message", other);
+    },
+  },
+  onInsert: async ({ transaction: { mutations } }) => { for (const { modified: value } of mutations) { await put(value); confirmed({ type: "insert", value }); } },
+  onUpdate: async ({ transaction: { mutations } }) => { for (const { modified: value } of mutations) { await put(value); confirmed({ type: "update", value }); } },
+  onDelete: async ({ transaction: { mutations } }) => {
+    const d = await db();
+    for (const { key } of mutations) { await d.delete("notes", key); await d.delete("audio", key); channel?.postMessage(key); confirmed({ type: "delete", key }); }
+  },
+});
+
+export async function load() {
+  user.set(((await (await db()).get("kv", "user")) as User | undefined) ?? null);
+  await notes.preload();
+  loaded.set(true);
+}
 
 export async function save(n: Note) {
-  notes.set(new Map(notes.get()).set(n.id, n));
-  await (await db()).put("notes", n, n.id);
-  channel?.postMessage(n.id);
+  const old = notes.get(n.id);
+  if (!old) return void await notes.insert(n).when("settled");
+  const changed = (Object.keys(n) as (keyof Note)[]).filter((k) => !k.startsWith("$") && n[k] !== old[k]);
+  if (changed.length) await notes.update(n.id, (d) => { for (const k of changed) (d as Record<string, unknown>)[k] = n[k]; }).when("settled");
 }
-export async function forget(id: string) {
-  const m = new Map(notes.get()); m.delete(id); notes.set(m);
-  const d = await db();
-  await d.delete("notes", id); await d.delete("audio", id);
-  channel?.postMessage(id);
-}
+export async function forget(id: string) { if (notes.has(id)) await notes.delete(id).when("settled"); }
 
-export const onEdit = signal(0);
 /** A change made by the user: it is saved here and queued for the account. */
 export async function edit(id: string, change: Partial<Note>) {
-  const n = notes.get().get(id);
-  if (!n) return;
-  await save({ ...n, ...change, updatedAt: Date.now(), dirty: true });
-  onEdit.set(onEdit.get() + 1);
+  const n = notes.get(id);
+  if (n) await save({ ...n, ...change, updatedAt: Date.now(), dirty: true });
 }
 export async function remove(id: string) {
-  const n = notes.get().get(id);
+  const n = notes.get(id);
   if (!n) return;
   if (n.owner && n.rev) {
     await (await db()).delete("audio", id);

@@ -120,14 +120,15 @@ test("a recording survives a closed tab", async ({ page }) => {
   await expect(page.locator(".list li")).toHaveCount(1);
 });
 
-test("notes and audio reach the other device, and conflicts lose nothing", async ({ page, browser }) => {
+test("notes and audio reach the other device, and conflicts lose nothing", async ({ page, browser }, info) => {
+  const ana = `ana${info.repeatEachIndex}-${info.retry}@example.com`;
   await open(page);
   await transcribe(page);
-  await signIn(page, "ana@example.com");
+  await signIn(page, ana);
   await saved(page);
 
   const other = await (await browser.newContext()).newPage();
-  await signIn(other, "ana@example.com");
+  await signIn(other, ana);
   await other.locator(".list li a").first().click();
   await expect(words(other)).toContainText("your country");
   await words(other).getByText("country", { exact: true }).first().click();
@@ -176,15 +177,42 @@ test("without a session the API gives nothing", async ({ request }) => {
     expect((await request[m](u)).status()).toBe(401);
 });
 
-test.describe("in Spanish", () => {
+test.describe("languages", () => {
   test.use({ locale: "es-ES" });
-  test("speaks the language of the browser and lets you change it", async ({ page }) => {
+  test("starts in English, whatever the browser speaks, and remembers Spanish once chosen", async ({ page }) => {
     await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await page.getByRole("button", { name: "Español" }).click();
     await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
     await page.getByLabel("Idioma de la aplicación").selectOption("en");
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
+});
+
+test("keyboard: search stays in the address, and the shortcuts work", async ({ page }) => {
+  await open(page);
+  await transcribe(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.keyboard.type("fellow");
+  await expect(page).toHaveURL(/\/n\/.+\?q=fellow/);
+  await expect(page.locator(".list li")).toHaveCount(1);
+  await page.keyboard.type("zz");
+  await expect(page.getByText("No note says that.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Search notes")).toHaveValue("fellowzz");
+  await expect(words(page)).toContainText("your country");
+  await page.keyboard.press("Control+h");
+  await page.getByLabel("Find", { exact: true }).fill("country");
+  await page.getByLabel("Replace with").fill("planet");
+  await page.keyboard.press("Enter");
+  await expect(words(page)).toContainText("your planet");
+  await page.keyboard.press("Escape");
+  await page.locator("main").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(words(page)).not.toContainText("planet");
+  await page.keyboard.press("Alt+p");
+  await expect.poll(() => page.locator("audio").evaluate((a: HTMLAudioElement) => !a.paused)).toBe(true);
 });
