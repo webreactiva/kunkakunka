@@ -6,7 +6,7 @@ It distributes or uses:
 
 | What | Where it is used | Licence |
 |---|---|---|
-| [tinyasr](https://github.com/dkaraush/tinyasr), with its models | The bundled speech engine, unmodified. The exact commit is in `shared/`, and its source is in that repository | GPL-3.0-or-later |
+| [tinyasr](https://github.com/dkaraush/tinyasr), with its models | The bundled speech engine, unmodified. The exact commit is in `shared/asr-assets.json`, and its source is in that repository | GPL-3.0-or-later |
 | [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet) | The audio those models were mostly trained with | CC BY 3.0 |
 | [Whisper tiny](https://github.com/openai/whisper) (OpenAI) | Its encoder is the base of tinylid, which finds the language in tinyasr | MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Finds where there is speech | MIT, Copyright (c) 2020-present Silero Team |

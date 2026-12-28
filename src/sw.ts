@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-// The app shell, offline. The speech model has its own cache (src/engine/assets.ts); the API is never cached.
+// The app shell, offline. The speech models have their own caches (src/engine/assets.ts); the API is never cached.
 declare const self: ServiceWorkerGlobalScope;
 declare const __FILES__: string[];
 declare const __BUILD__: string;

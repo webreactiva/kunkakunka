@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { liveWanted, wantLive } from "../engine/live.ts";
-import { deleteModel } from "../engine/model.ts";
-import { errorText, LOCALES, setLocale, useI18n, type Locale } from "../i18n/index.ts";
+import { chooseModel, deleteModel, downloading, modelMB, speechModel } from "../engine/model.ts";
+import { models } from "../engine/models.ts";
+import { errorText, langName, LOCALES, setLocale, useI18n, type Locale } from "../i18n/index.ts";
 import { clearDevice, deleteAccount, pendingCount, signOut } from "../lib/account.ts";
 import { codeOf } from "../lib/net.ts";
 import { useSelector } from "@tanstack/react-store";
@@ -15,6 +16,7 @@ import { Back } from "./NotePage.tsx";
 
 export function Settings() {
   const { t, locale } = useI18n(), { mode, open, user: u } = useKind(), have = useModel(), text = useSelector(liveWanted), { data: config } = useQuery(configQuery);
+  const model = useSelector(speechModel), getting = useSelector(downloading) !== null, choices = models();
   const space = useQuery({ queryKey: ["space"], queryFn: async () => (await navigator.storage?.estimate())?.usage ?? 0, networkMode: "always", staleTime: 0 });
   const act = useMutation({
     networkMode: "always",
@@ -35,8 +37,17 @@ export function Settings() {
       </label>
 
       <h2>{t.speechModel}</h2>
+      {choices.length > 1 && (
+        <label>{t.chooseModel}
+          <select value={model.id} disabled={getting} onChange={(e) => chooseModel(e.target.value)}>
+            {choices.map((m) => <option key={m.id} value={m.id}>{t.modelOption(m.name, m.langs.map((l) => langName(l, locale)), modelMB(m))}</option>)}
+          </select>
+        </label>
+      )}
       {have ? <p>{t.modelHere}</p> : <GetModel />}
-      <label className="check"><input type="checkbox" checked={text} onChange={(e) => wantLive(e.target.checked)} /><span>{t.liveWanted}<br /><span className="hint">{t.liveWhy}</span></span></label>
+      {model.live
+        ? <label className="check"><input type="checkbox" checked={text} onChange={(e) => wantLive(e.target.checked)} /><span>{t.liveWanted}<br /><span className="hint">{t.liveWhy}</span></span></label>
+        : <p className="hint">{t.liveNot}</p>}
       {have && <button disabled={busy} onClick={() => run(deleteModel, t.modelRemoved)}>{t.removeModel}</button>}
 
       <InstallApp title />

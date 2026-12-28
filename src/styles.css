@@ -271,7 +271,8 @@ dialog form { display: grid; gap: 0.75rem; }
 }
 @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { translate: none; } }
 @media (forced-colors: active) { .main, .list a[aria-current] { outline: 2px solid; } }
-.sounds { display: grid; gap: 0.75rem; padding: 0; list-style: none; }
-.sounds li { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.sounds li > :first-child { flex: 1 0 9.5rem; justify-content: start; }
+.page .sounds { display: grid; gap: 1rem; padding: 0; list-style: none; }
+.page .sounds li { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
+.sounds li::before { content: none; }
+.sounds li > :first-child { grid-column: 1 / -1; justify-content: start; }
 .sounds [aria-pressed="true"] { background: var(--ink); color: var(--paper); }

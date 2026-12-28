@@ -1,5 +1,6 @@
 {
-  "commit": "39021c5372df3d311c9968583c60331e03ab097b",
+  "version": "39021c53",
+  "source": "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/",
   "files": {
     "tinyasr.wasm": { "from": "web/tinyasr.wasm", "bytes": 885977, "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7" },
     "tinyasr-relaxed.wasm": { "from": "web/tinyasr-relaxed.wasm", "bytes": 881201, "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d" },

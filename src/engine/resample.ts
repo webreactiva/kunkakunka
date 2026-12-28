@@ -35,3 +35,10 @@ export function resampler(rate: number) {
   };
   return { push, flush: () => (rate === RATE ? new Float32Array(0) : push(new Float32Array(H))) };
 }
+
+export function concat(parts: Float32Array[], n: number) {
+  const out = new Float32Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}

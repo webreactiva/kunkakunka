@@ -226,6 +226,24 @@ test("Safari never gets WebM, not even for the notes that already have it", asyn
   }
 });
 
+test("the sound test makes every format, and what is heard goes in the report", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/diagnostics");
+  await page.getByRole("button", { name: "Prepare the sounds" }).click();
+  const wav = page.locator(".sounds li", { hasText: "WAV" });
+  await wav.getByRole("button", { name: "WAV" }).click();
+  await wav.getByRole("button", { name: "I hear it" }).click();
+  await expect(page.locator(".sounds")).toContainText("WebM, Opus");
+  await expect(page.locator(".sounds")).toContainText("MP4, Opus");
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Sound, WAV: heard");
+});
+test("the licences of everything inside can be read", async ({ request }) => {
+  const r = await request.get("/licenses.txt");
+  expect(r.headers()["content-type"]).toContain("text/plain");
+  expect(await r.text()).toMatch(/mediabunny[\s\S]*Mozilla Public License/);
+});
+
 const storedType = (p: Page) => p.evaluate(() => new Promise<string>((ok) => {
   indexedDB.open("kunkakunka").onsuccess = (e) => {
     const r = (e.target as IDBOpenDBRequest).result.transaction("audio").objectStore("audio").getAll();
