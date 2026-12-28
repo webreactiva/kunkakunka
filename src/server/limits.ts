@@ -18,6 +18,9 @@ export function clientIp(request: Request): string {
   return [...a, ...Array<string>(tail === undefined ? 0 : Math.max(0, 8 - a.length - b.length)).fill("0"), ...b].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
 }
 
+/** Goes in `who` for what is counted by the hour. */
+export const thisHour = () => new Date().toISOString().slice(11, 13);
+
 /** Counts one more and says how many there have been today. */
 export async function count(kind: string, who: string): Promise<number> {
   const db = await database(), day = today();

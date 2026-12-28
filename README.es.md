@@ -16,7 +16,7 @@ Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu naveg
 - Entiende español, inglés, italiano y portugués. La aplicación está en inglés y en español.
 - El motor de voz es [tinyasr](https://github.com/dkaraush/tinyasr), una descarga de 40 MB. [Se pueden conectar otros](docs/speech-engines.md) (en inglés).
 - Si quieres, una IA busca palabras mal oídas en el texto de una nota. Está apagada hasta que la configuras, y revisas cada cambio.
-- Sin analítica, y la página no puede hablar con ningún servidor que no sea el suyo.
+- Sin analítica, y la página solo habla con su propio servidor.
 
 ## Instalarlo
 
@@ -56,7 +56,7 @@ La referencia es otra transcripción automática: sirve para comparar, no como t
 
 - Falla en nombres y términos técnicos, y no siempre igual.
 - Cuando hablan varios se come frases cortas. No dice quién habla.
-- No lo hemos medido en móviles reales ni probado en Firefox. Ajustes > Probar este dispositivo lo hace en el tuyo.
+- Se ha usado en un iPhone, donde fallaba el sonido del reproductor. Lo hemos cambiado, pero aún no está confirmado en uno. No hemos medido su velocidad en móviles ni lo hemos probado en Firefox. Ajustes > Probar este dispositivo lo hace en el tuyo.
 
 ## Dónde están tus cosas
 

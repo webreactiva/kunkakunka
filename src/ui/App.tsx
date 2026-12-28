@@ -1,18 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useSelector } from "@tanstack/react-store";
+import { createAtom, useSelector } from "@tanstack/react-store";
 import { ChevronDown, InfoBox, Settings2 } from "pixelarticons/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { jobs, processNew } from "../engine/jobs.ts";
+import { goOn, jobs, processNew } from "../engine/jobs.ts";
 import { errorText, LOCALES, messages, setLocale, useI18n, type Locale } from "../i18n/index.ts";
 import { refreshUser } from "../lib/account.ts";
 import { client } from "../lib/query.ts";
 import { registerWorker } from "../lib/pwa.ts";
 import { receive } from "../lib/incoming.ts";
 import { recorder, recoverRecordings } from "../lib/recorder.ts";
-import { createNote, load, loaded } from "../lib/store.ts";
+import { createNote, load, loaded, outdated } from "../lib/store.ts";
 import { configQuery, syncAfterChanges } from "../lib/sync.ts";
 import { dismiss, toast, toasts } from "../lib/toast.ts";
+import { Announce } from "./Announce.tsx";
+import { WhoseLink } from "./WhoseLink.tsx";
 import { Dock } from "./Dock.tsx";
 import { LiveText } from "./LiveText.tsx";
 import { Splash } from "./Splash.tsx";
@@ -25,17 +27,20 @@ import { useKind } from "./useKind.ts";
 
 const Devtools = import.meta.env.DEV ? lazy(() => import("./Devtools.tsx")) : null;
 
+/** The browser does not let the app keep anything. */
+const broken = createAtom(false);
 let started = false;
 async function start() {
   if (started) return;
   started = true;
   registerWorker();
-  await load();
+  try { await load(); } catch (e) { console.error(e); return broken.set(true); }
   syncAfterChanges();
   // First, how this copy is used
   void client.fetchQuery(configQuery).catch(() => {}).then(refreshUser).catch(() => {});
   const lost = await recoverRecordings();
   if (lost.length) { toast(messages().recovered); for (const id of lost) await processNew(id); }
+  await goOn();
 }
 
 export function App() {
@@ -63,6 +68,10 @@ export function App() {
   last.current = open;
   useEffect(() => { if (ready && !k.locked) void receive((f) => last.current(f)); }, [ready, k.locked]);
 
+  const old = useSelector(outdated), none = useSelector(broken);
+  useEffect(() => { if (old) toast(messages().outdated, { label: messages().reload, run: () => location.reload() }, Infinity); }, [old]);
+
+  if (none) return <main className="page broken"><h1>{t.brokenTitle}</h1><p>{t.brokenWhy}</p><button className="main fit" onClick={() => location.reload()}>{t.reload}</button></main>;
   // The first time it waits to know how this copy is used; offline there is nobody to ask
   if (!ready || (!k.known && asked.fetchStatus === "fetching")) return <Splash />;
   const brand = (
@@ -105,6 +114,8 @@ export function App() {
       </aside>
       <main id="main" tabIndex={-1}><Outlet /></main>
       {over && <div className="drop">{t.dropHere}</div>}
+      <Announce />
+      <WhoseLink />
       <Thanks />
       <Toasts />
       {Devtools && <Suspense><Devtools /></Suspense>}

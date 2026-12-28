@@ -5,13 +5,13 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CHUNK, type NoteData } from "../shared/api.ts";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`;
-process.env.MODE = "demo"; process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_LIMIT = "2"; process.env.BASE_URL = "http://localhost:3000"; process.env.ADMIN_EMAILS = "Admin@example.com";
+process.env.MODE = "demo"; process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_TOKENS = "12000"; process.env.BASE_URL = "http://localhost:3000"; process.env.ADMIN_EMAILS = "Admin@example.com";
 const N = await import("../src/server/notes.ts");
 const { correct } = await import("../src/server/correct.ts");
 const { database } = await import("../src/server/db.ts");
 const { ask, decide, mayEnter, people } = await import("../src/server/access.ts");
 const { clientIp, demoLeft, takeDemo } = await import("../src/server/limits.ts");
-const { user, audioChunk, note, dailyUse } = await import("../src/server/schema.ts");
+const { user, aiUse, audioChunk, note, dailyUse } = await import("../src/server/schema.ts");
 
 const data = (title: string): NoteData => ({ title, createdAt: 1, updatedAt: 2, duration: 3.5, lang: "es", peaks: [1, 2], paragraphs: [[["hola", 0, 1]]] });
 const A = "user-a", B = "user-b", id = (n: number) => `note-0000-${n}`;
@@ -84,6 +84,8 @@ describe("audio", () => {
     await expect(N.startAudio(A, id(1), { id: "audio-0004", mime: "text/html", size: 10 })).rejects.toEqual(status(400));
     await N.startAudio(A, id(1), { id: "audio-0005", mime: "audio/webm", size: 1.9e6 });
     await N.putNote(A, id(4), { baseRev: 0, note: data("x") });
+    // Neither with many unfinished uploads for the same note
+    await expect(N.startAudio(A, id(1), { id: "audio-0007", mime: "audio/webm", size: 1.9e6 })).rejects.toMatchObject({ code: "quota" });
     await expect(N.startAudio(A, id(4), { id: "audio-0006", mime: "audio/webm", size: 1.9e6 })).rejects.toMatchObject({ code: "quota" });
   });
   it("disappears with its note, which leaves a mark", async () => {
@@ -93,8 +95,20 @@ describe("audio", () => {
   });
 });
 
+it("the text counts too, and comes down in pages that are not huge", async () => {
+  const C = "user-c", now = new Date(), long = (n: number): NoteData => ({ ...data("larga"), paragraphs: [[["x".repeat(n), 0, 1]]] });
+  await (await database()).insert(user).values({ id: C, name: "", email: "c@example.com", createdAt: now, updatedAt: now });
+  await N.putNote(C, id(1), { baseRev: 0, note: long(1.4e6) });
+  await N.putNote(C, id(2), { baseRev: 0, note: long(1.4e6) });
+  await expect(N.putNote(C, id(3), { baseRev: 0, note: long(1.4e6) })).rejects.toMatchObject({ code: "quota" });
+  // Changing one does not count it twice
+  expect(await N.putNote(C, id(2), { baseRev: 2, note: long(1.4e6) })).toEqual({ rev: 3 });
+  expect(await N.changesSince(C, 0)).toMatchObject({ more: false, last: 3, cursor: 3 });
+  await N.deleteEverything(C);
+});
+
 describe("AI", () => {
-  it("asks in batches, returns the edits and stops at the daily limit", async () => {
+  it("asks in batches, returns the edits and stops at the tokens of the day", async () => {
     const bodies: string[] = [];
     vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
       const text = JSON.parse(String(init.body)).messages[1].content as string;
@@ -102,15 +116,24 @@ describe("AI", () => {
       const p = Number(text.match(/\[(\d+)\]/)![1]);
       const content = JSON.stringify({ edits: [{ p, from: "a", to: "b", extra: 1 }] });
       const chunk = (choice: object) => `data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", created: 1, model: "x", choices: [{ index: 0, finish_reason: null, delta: {}, ...choice }] })}\n\n`;
-      return new Response(chunk({ delta: { role: "assistant", content } }) + chunk({ finish_reason: "stop" }) + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
+      return new Response(chunk({ delta: { role: "assistant", content } }) + chunk({ finish_reason: "stop" }) + `data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", created: 1, model: "x", choices: [], usage: { prompt_tokens: 2500, completion_tokens: 100, total_tokens: 2600 } })}\n\n` + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } });
     });
     const paragraphs = Array.from({ length: 4 }, () => "palabra ".repeat(700));
     const r = await correct(A, { paragraphs, lang: "es", glossary: "Claude" });
     expect(bodies).toHaveLength(4);
     expect(bodies[0]).toContain("Claude");
     expect(r.edits).toEqual([0, 1, 2, 3].map((p) => ({ p, from: "a", to: "b" })));
-    await correct(A, { paragraphs: ["x"], lang: null, glossary: "" });
-    await expect(correct(A, { paragraphs: ["x"], lang: null, glossary: "" })).rejects.toEqual(status(429));
+    // What the service says, not what was guessed: 4 × 2600
+    expect(await (await database()).select({ n: aiUse.n }).from(aiUse)).toEqual([{ n: 10_400 }]);
+    await expect(correct(A, { paragraphs, lang: "es", glossary: "" })).rejects.toMatchObject({ status: 429, code: "ai-limit" });
+    await expect(correct(B, { paragraphs: Array(9).fill(paragraphs[0]), lang: "es", glossary: "" })).rejects.toMatchObject({ code: "ai-long" });
+    expect(bodies).toHaveLength(4);
+    // A service that does not answer costs nothing
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 400 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(correct(B, { paragraphs: ["x"], lang: null, glossary: "" })).rejects.toMatchObject({ code: "ai-failed" });
+    expect((await (await database()).select().from(aiUse)).find((r) => r.userId === B)?.n).toBe(0);
+    vi.mocked(console.error).mockRestore();
     vi.unstubAllGlobals();
   });
 });

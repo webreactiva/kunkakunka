@@ -6,7 +6,7 @@ import { auth } from "./auth.ts";
 import { database } from "./db.ts";
 import { env } from "./env.ts";
 import { HttpError } from "./http.ts";
-import { count } from "./limits.ts";
+import { count, thisHour } from "./limits.ts";
 import { sendNewRequest } from "./mail.ts";
 import { access, session, user } from "./schema.ts";
 
@@ -26,6 +26,8 @@ export async function mayEnter(e: string): Promise<boolean> {
 const sendLink = async (to: string, lang: string, invite: boolean) =>
   void (await (await auth()).api.signInMagicLink({ body: { email: to, metadata: { locale: lang, invite } }, headers: new Headers() }));
 
+const known = async (e: string) => (await (await database()).select({ id: user.id }).from(user).where(eq(user.email, e))).length > 0;
+
 /** Someone made an account by themselves: they go on the list, so an administrator can close it. */
 export async function joined(e: string) {
   const now = Date.now(), row = { status: "in", updatedAt: now } as const;
@@ -37,7 +39,15 @@ export async function ask({ email: to, locale: lang, message }: z.infer<typeof a
   if ((await count("ask", ip)) > 5) throw new HttpError(429, "ask-limit");
   // Without waiting: how long an email takes would also tell
   void (async () => {
-    if (await mayEnter(to)) { if ((await count("link", to)) <= 10) await sendLink(to, lang, false); return; }
+    if (await mayEnter(to)) {
+      // By the hour: whoever asks for links for someone else does not leave them out for the whole day
+      if ((await count("link", `${thisHour()} ${to}`)) > 3) return;
+      // With open registration anyone can write any address: not more than these a day to people who are not here yet
+      if (env.open && !isAdmin(to) && !(await known(to)) && (await count("new", "all")) > 200) return console.warn("access: 200 links to new addresses today, no more until tomorrow");
+      return sendLink(to, lang, false);
+    }
+    // Only its owner reads this log, and a mistake in ADMIN_EMAILS would have no other sign
+    if (env.mode === "private") console.warn(`access: ${to} asked for a link and has no access. It is not in ADMIN_EMAILS, ALLOWED_EMAILS or /admin`);
     // Nobody asks for a place in a private copy: its administrators invite
     if (env.mode !== "demo" || env.open) return;
     const now = Date.now();

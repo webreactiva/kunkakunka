@@ -94,6 +94,7 @@ export const dailyUse = sqliteTable("daily_use", {
   n: integer("n").notNull(),
 }, (t) => [primaryKey({ columns: [t.key, t.day] })]);
 
+/** `n`: the tokens spent that day. */
 export const aiUse = sqliteTable("ai_use", {
   userId: owner(),
   day: text("day").notNull(),

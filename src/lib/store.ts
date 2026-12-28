@@ -27,9 +27,15 @@ interface Schema extends DBSchema {
   kv: { key: string; value: unknown };
 }
 let opening: ReturnType<typeof openDB<Schema>> | undefined;
+/** The app has been updated in another tab, which needs this one out of the way. */
+export const outdated = createAtom(false);
 export const db = () => (opening ??= openDB<Schema>("kunkakunka", 1, {
   upgrade(d) { for (const s of ["notes", "audio", "recording", "kv"] as const) d.createObjectStore(s); },
-}));
+  // Without this, a future version could not change the stores while an old tab is open
+  blocking(_, __, e) { (e.target as IDBDatabase).close(); opening = undefined; outdated.set(true); },
+  // The browser closes it when the disk is full, among others. The next one who asks opens it again
+  terminated() { opening = undefined; },
+}).catch((e) => { opening = undefined; throw e; }));
 
 export const user = createAtom<User | null>(null);
 export const loaded = createAtom(false);
@@ -40,7 +46,14 @@ let confirmed: (c: Change) => void = () => {};
 // Other tabs of the same browser
 const channel = typeof window !== "undefined" && "BroadcastChannel" in window ? new BroadcastChannel("notes") : null;
 
-const put = async (n: Note) => { await (await db()).put("notes", n, n.id); channel?.postMessage(n.id); };
+/** Only what has changed: another tab may have just written something else in the same note. */
+async function put(n: Note, changes: Partial<Note> = n): Promise<Note> {
+  const tx = (await db()).transaction("notes", "readwrite"), now = await tx.store.get(n.id), value = now ? { ...now, ...changes } : n;
+  await tx.store.put(value, n.id);
+  await tx.done;
+  channel?.postMessage(n.id);
+  return value;
+}
 
 /** A change shows at once. If the browser has no space to keep it, it is undone and the promise fails. */
 export const notes = createCollection<Note, string>({
@@ -63,7 +76,7 @@ export const notes = createCollection<Note, string>({
     },
   },
   onInsert: async ({ transaction: { mutations } }) => { for (const { modified: value } of mutations) { await put(value); confirmed({ type: "insert", value }); } },
-  onUpdate: async ({ transaction: { mutations } }) => { for (const { modified: value } of mutations) { await put(value); confirmed({ type: "update", value }); } },
+  onUpdate: async ({ transaction: { mutations } }) => { for (const { modified, changes } of mutations) confirmed({ type: "update", value: await put(modified, changes) }); },
   onDelete: async ({ transaction: { mutations } }) => {
     const d = await db();
     for (const { key } of mutations) { await d.delete("notes", key); await d.delete("audio", key); await d.delete("audio", playing(key)); channel?.postMessage(key); confirmed({ type: "delete", key }); }
@@ -101,11 +114,12 @@ export async function remove(id: string) {
 
 export async function createNote(blob: Blob, title: string, createdAt = Date.now()): Promise<string> {
   const id = crypto.randomUUID();
-  await (await db()).put("audio", blob, id);
-  await save({
+  await setAudio(id, blob);
+  const made = save({
     id, title, createdAt, updatedAt: createdAt, duration: 0, lang: null, peaks: [], paragraphs: null,
     owner: user.get()?.id ?? null, rev: 0, dirty: true, deleted: false, local: { id: crypto.randomUUID(), ready: false }, remote: null,
   });
+  try { await made; } catch (e) { await db().then((d) => d.delete("audio", id)).catch(() => {}); throw e; }
   navigator.storage?.persist?.().catch(() => {});
   return id;
 }

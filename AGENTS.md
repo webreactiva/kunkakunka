@@ -18,6 +18,7 @@ Ask who will use it, and set `MODE` with what they say. Do not choose for them i
 - `src/engine/tinyasr/`: all that is particular to tinyasr, and nothing of it outside. `tinyasr.ts` is the C API and its threads.
 - `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts), `incoming.ts` (shared files and double click), `install.ts`.
 - The ways of using it: `src/server/env.ts` decides (`MODE`, `REGISTRATION`), `src/server/http.ts` protects a copy without accounts (`checkLocal`), `src/lib/mode.ts` and `src/ui/useKind.ts` tell the screens. In `local` everything belongs to a user called `local`. `src/lib/demo.ts`, `src/server/limits.ts`: the limits of the demo. `src/server/access.ts`, `/admin`: who can come in. Access is given by email only; the public form must answer the same to everyone.
+- `src/ui/WhoseLink.tsx`, with `unsure` in `account.ts`: a sign-in link that was not asked for in this browser never gets its notes without the person saying so. `src/lib/focus.ts`, `src/ui/Announce.tsx`: keyboard and screen readers.
 - `src/lib/thanks.ts`: sharing, and the one time it asks for a star. The address of the project is `repository` in `package.json`, and nowhere else in the code.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.

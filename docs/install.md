@@ -45,7 +45,10 @@ Never put a `local` copy behind an address that anyone can open, not even for a 
 
 ## For you and the people you let in: `private`
 
-On a server with a domain and HTTPS:
+You need a server with [Node](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io), or with Docker, and a domain with HTTPS (see [Behind a proxy](#behind-a-proxy)).
+
+1. Get the code: `git clone https://github.com/delineas/kunkakunka.git && cd kunkakunka`
+2. Write the settings in a file called `.env`, in that folder:
 
 ```ini
 MODE=private
@@ -55,9 +58,31 @@ BETTER_AUTH_SECRET=
 ADMIN_EMAILS=you@example.com
 SMTP_URL=smtps://user:password@smtp.example.com
 MAIL_FROM=kunkakunka <notes@example.com>
+# Without Docker, so that only the proxy reaches it
+HOST=127.0.0.1
 ```
 
-Open the page and write your email: you get a link to come in. There are no passwords. Without `SMTP_URL` the link is written in the server log, which is enough if you are the only one.
+   With Docker, leave `HOST` out.
+3. Build and start it. With Docker, `SOURCE_COMMIT=$(git rev-parse HEAD) docker compose up -d --build`. Without it, `pnpm install && pnpm build`, and then something that keeps it running, such as a systemd service in `/etc/systemd/system/kunkakunka.service`:
+
+   ```ini
+   [Unit]
+   After=network.target
+
+   [Service]
+   WorkingDirectory=/srv/kunkakunka
+   ExecStart=/usr/bin/node serve.mjs
+   User=kunkakunka
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   `User` has to be able to write in the `data` folder. Then, `systemctl enable --now kunkakunka`.
+4. Open `/api/health` in your domain: it has to say `"mode":"private"`.
+
+Open the page and write your email, one of `ADMIN_EMAILS`: you get a link to come in. There are no passwords. Without `SMTP_URL` the link is written in the server log, which is enough if you are the only one. If no link comes, look at the log: it says so when the address has no access.
 
 In Settings, "Manage access" lets you invite others and close their access. `ALLOWED_EMAILS` does the same from the configuration, after a restart.
 
@@ -71,6 +96,10 @@ The same settings, with `MODE=demo`. Visitors can try it with the limits of `DEM
 - `REGISTRATION=open`: anyone who writes their email gets an account. You can still close one in `/admin`. It needs `SMTP_URL`.
 
 The limits of the demo are counted by IP address, not enforced: the transcription runs in the visitor's browser, and someone who can program can skip them. What an account gives (saving notes, their audio and the AI) is closed in the server. It has not been tried with many users: the audio is kept inside the database, so watch its size.
+
+## The AI
+
+It is off until you set `AI_API_KEY`. Each person can spend `AI_DAILY_TOKENS` a day, 20,000 unless you say otherwise, in every mode: it is roughly an hour of talking. 0 is no limit. With `REGISTRATION=open` accounts are free, so set `AI_DAILY_TOKENS_ALL` too, for everyone together, and a spending limit in the key itself.
 
 ## Behind a proxy
 
@@ -103,7 +132,7 @@ Change `MODE` and start it again.
 
 ## Keep a copy, and update
 
-Everything is in the database: notes, audio and accounts. Stop the server and copy the `data` folder, or the Docker volume.
+Everything is in the database: notes, audio and accounts. Stop the server and copy the whole `data` folder, not only the `.db` file: the last changes can be in the one next to it. With Docker, `docker compose stop` and then `docker run --rm -v kunkakunka:/data -v "$PWD":/copy node:24-slim tar czf /copy/kunkakunka.tgz -C /data .`
 
 To update: copy the data, then
 
@@ -113,7 +142,7 @@ pnpm install
 pnpm build
 ```
 
-and start it again. The database is updated on start. With Docker, `git pull` and `docker compose up -d --build`.
+and start it again. The database is updated on start. With Docker, `git pull` and `SOURCE_COMMIT=$(git rev-parse HEAD) docker compose up -d --build`. The commit is for the link to the source code in the About page, which the GPL asks for.
 
 **From a version before `MODE` existed** (December 2026): they all worked as `demo` with `REGISTRATION=closed`. Set `MODE=demo` before updating, or the page will ask everyone to sign in.
 

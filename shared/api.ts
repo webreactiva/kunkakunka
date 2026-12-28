@@ -15,7 +15,7 @@ export interface NoteData {
 export interface AudioRef { id: string; mime: string; size: number }
 export type SyncedNote = { id: string; rev: number } & ({ deleted: true } | ({ deleted: false; audio: AudioRef | null } & NoteData));
 
-export interface SyncPage { notes: SyncedNote[]; cursor: number; more: boolean }
+export interface SyncPage { notes: SyncedNote[]; cursor: number; more: boolean; /** The newest version of the account. Below what a device has seen: an older copy of the database was put back. */ last: number }
 export interface PutNote { baseRev: number; note: NoteData }
 export interface PutAudio { id: string; mime: string; size: number }
 /** What can be done without an account. A limit of 0 is no limit. `left`: transcriptions left today. */
@@ -30,4 +30,4 @@ export interface CorrectRequest { paragraphs: string[]; lang: string | null; glo
 export interface CorrectResponse { edits: Edit[] }
 
 export const CHUNK = 512 * 1024;
-export type ApiError = "unauthorized" | "not-found" | "conflict" | "invalid" | "too-large" | "quota" | "ai-off" | "ai-limit" | "ai-failed" | "not-allowed" | "demo-limit" | "ask-limit" | "mail-failed" | "not-local";
+export type ApiError = "unauthorized" | "not-found" | "conflict" | "invalid" | "too-large" | "quota" | "ai-off" | "ai-limit" | "ai-long" | "ai-failed" | "not-allowed" | "demo-limit" | "ask-limit" | "mail-failed" | "not-local";

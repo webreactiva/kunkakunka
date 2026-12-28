@@ -32,5 +32,8 @@ export const env = {
   demo: { minutes: num(e.DEMO_MINUTES, 15), perDay: num(e.DEMO_PER_DAY, 3) },
   maxAudioBytes: upTo(e.MAX_AUDIO_MB, demo ? 100 : 0) * 1e6,
   maxUserBytes: upTo(e.MAX_USER_MB, demo ? 1000 : 0) * 1e6,
-  ai: { key: e.AI_API_KEY, url: (e.AI_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""), model: e.AI_MODEL || "~openai/gpt-luna-latest", perDay: upTo(e.AI_DAILY_LIMIT, demo ? 50 : 0) },
+  ai: { key: e.AI_API_KEY, url: (e.AI_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""), model: e.AI_MODEL || "~openai/gpt-luna-latest", 
+    /** Tokens a day: for each person, and for all of them together. */
+    perDay: upTo(e.AI_DAILY_TOKENS, 20_000), perDayAll: upTo(e.AI_DAILY_TOKENS_ALL, 0),
+  },
 };

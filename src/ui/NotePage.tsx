@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Download, Lock, MoreHorizontal, Reload, RobotFace, Search, Trash, Undo } from "pixelarticons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainText, toSrt, type Paragraph } from "../../shared/transcript.ts";
-import { cancel, jobs, transcribe, type JobState } from "../engine/jobs.ts";
+import { cancel, cancelText, jobs, transcribe, type JobState } from "../engine/jobs.ts";
 import { modelMB, speechModel, usualLang } from "../engine/model.ts";
 import { errorText, langName, messages, useI18n } from "../i18n/index.ts";
 import { demo } from "../lib/demo.ts";
@@ -13,6 +13,7 @@ import { useSelector } from "@tanstack/react-store";
 import { KEYS } from "../lib/keys.ts";
 import { edit, localAudio, notes, playing, remove, setAudio, type Note } from "../lib/store.ts";
 import { playsWell } from "../lib/session.ts";
+import { keepFocus } from "../lib/focus.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
@@ -60,6 +61,9 @@ function Open({ n }: { n: Note }) {
 
   const title = noteTitle(n, t.untitled), name = fileName(title), text = n.paragraphs?.length ? n.paragraphs : null;
   const busy = job && job.phase !== "error";
+  // The buttons change with what is being done
+  const stage = `${!!text} ${!!busy && job.asr}`, last = useRef(stage);
+  useEffect(() => { if (last.current !== stage) { last.current = stage; keepFocus(); } }, [stage]);
   const copy = async () => { await navigator.clipboard.writeText(plainText(text!)); toast(t.copied); };
   const saveAudio = async () => {
     const b = (await localAudio(n.id)) ?? (n.remote && (await fetch(`/api/audio/${n.remote.id}`).then((r) => (r.ok ? r.blob() : null), () => null)));
@@ -179,7 +183,7 @@ function More({ children }: { children: React.ReactNode }) {
 
 function DeleteButton({ n, onDone }: { n: Note; onDone: () => void }) {
   const { t } = useI18n();
-  return <button className="danger" onClick={() => { if (confirm(t.deleteNoteAsk)) { cancel(n.id); void remove(n.id); onDone(); } }}><Trash />{t.deleteNote}</button>;
+  return <button className="danger" onClick={() => { if (confirm(t.deleteNoteAsk)) { cancel(n.id); void remove(n.id); onDone(); requestAnimationFrame(() => keepFocus()); } }}><Trash />{t.deleteNote}</button>;
 }
 /** What the demo lets do with this note. With an account there are no limits. */
 function useLimits(n: Note) {
@@ -206,7 +210,7 @@ function Ask({ n }: { n: Note }) {
       </label>
       {have === false && <div className="notice"><Download /><p><strong>{t.modelTitle(modelMB(model))}</strong> {t.modelWhy}</p></div>}
       <button className="main" disabled={have === undefined}>{have === false ? t.downloadAndTranscribe : t.transcribe}</button>
-      <p className="hint">{t.privacyLine}{d.demo && d.perDay > 0 && ` ${t.demoLeft(d.left, d.perDay)}`}</p>
+      <p className="hint">{t.privacyLine}{!d.demo && ` ${t.thenSaved}`}{d.demo && d.perDay > 0 && ` ${t.demoLeft(d.left, d.perDay)}`}</p>
     </form>
   );
 }
@@ -218,7 +222,7 @@ function Progress({ id, job }: { id: string; job: JobState }) {
   return (
     <div className="progress">
       <label>{text}{job.lang && <>. {t.heardLang(langName(job.lang, locale))}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>
-      {job.asr && <button onClick={() => cancel(id)}>{t.cancel}</button>}
+      {job.asr && <button onClick={() => cancelText(id)}>{t.cancel}</button>}
     </div>
   );
 }

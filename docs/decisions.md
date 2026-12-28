@@ -7,7 +7,7 @@ What was decided, what was measured and what is still open.
 - **The transcription runs in the browser, always.** It is the point of the project. A content security policy and two tests keep the promise.
 - **The notes are first on the device** (IndexedDB) and then on the server. Everything works offline and is saved when the connection comes back.
 - **If a note changes on two devices, nothing is lost:** the one on the server stays, and the other is kept as a copy.
-- **The audio is inside the database**, in pieces of 512 kB. There is one file to copy, and Turso works without another store. With many users, an object store would be cheaper.
+- **The audio is inside the database**, in pieces of 512 kB. There is one database to copy, and Turso works without another store. With many users, an object store would be cheaper.
 - **Three ways of using it** (`MODE`), and the safe one if nobody chooses: a copy with a public address and no `MODE` asks everyone to sign in.
 - **Without accounts there is still a user**, called `local`. The rest of the code does not know the difference.
 - **There are no passwords.** A link by email, which can also be pasted: on an iPhone, an installed app does not share its session with Safari, where the link opens.
@@ -17,6 +17,9 @@ What was decided, what was measured and what is still open.
 - **The AI returns loose changes**, not the whole text: it is cheaper, each one is reviewed, and the words keep their times.
 - **The shortcuts always have a modifier key**, so they do not clash with screen readers or voice control.
 - **TanStack DB is a release candidate** (1.0.0-rc). It is only in `src/lib/store.ts`.
+- **A link that nobody asked for in this browser asks who you are** before giving the notes of the browser to that account. Someone could send you theirs.
+- **The AI has a limit of tokens a day for each person** (`AI_DAILY_TOKENS`). They are counted before sending, and corrected with what the service says it spent. The answer of the last request can go a little over.
+- **If the server goes back to an older copy**, the devices notice because their version is ahead, and send again what they have. If others have already made enough changes, they cannot notice.
 - **No analytics.**
 
 ## Measured

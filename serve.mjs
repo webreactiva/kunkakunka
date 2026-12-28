@@ -54,4 +54,5 @@ const server = serve({
   },
 });
 await server.ready();
+if (mode !== "local" && !process.env.ADMIN_EMAILS?.trim() && !process.env.ALLOWED_EMAILS?.trim()) console.warn("ADMIN_EMAILS is empty: nobody can manage access, and in a new copy nobody can be let in.");
 console.log(`kunkakunka, mode "${mode}": ${process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`}`);

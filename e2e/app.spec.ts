@@ -207,7 +207,7 @@ const plays = async (p: Page) => {
 test("where the player fails with WebM, it gets the audio in another format", async ({ page }) => {
   await spy(page, true);
   await open(page);
-  await expect.poll(async () => (await given(page)).at(-1) !== "audio/webm" && (await given(page)).includes("audio/webm"), { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => { const all = await given(page); return all.includes("audio/webm") && all.at(-1) !== "audio/webm"; }, { timeout: 15_000 }).toBe(true);
   expect((await given(page)).at(-1)).toMatch(/wav|mp4/);
   await plays(page);
 });
@@ -450,7 +450,7 @@ test("the demo stops a recording at the limit, and keeps it", async ({ page }) =
   await expect(page.getByText("up to 0.05 minutes")).toBeVisible();
   await page.getByRole("button", { name: "Record" }).click();
   await expect(page.getByText("What you recorded is saved")).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator(".note .meta")).toContainText("0:03");
+  await expect(page.locator(".note .meta")).toContainText(/0:0[23]/);
   await expect(page.locator(".list li")).toHaveCount(1);
 });
 

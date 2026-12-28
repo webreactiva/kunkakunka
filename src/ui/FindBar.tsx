@@ -1,11 +1,13 @@
 import { useForm, useStore } from "@tanstack/react-form";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { countMatches, finder, replaceAll, type Paragraph } from "../../shared/transcript.ts";
 import { useI18n } from "../i18n/index.ts";
+import { keepFocus } from "../lib/focus.ts";
 import { toast } from "../lib/toast.ts";
 
 export function FindBar({ paragraphs, onChange, onUndo, onClose }: { paragraphs: Paragraph[]; onChange: (p: Paragraph[]) => void; onUndo: () => void; onClose: () => void }) {
   const { t } = useI18n();
+  useLayoutEffect(() => () => { requestAnimationFrame(() => keepFocus(document.querySelector("[aria-expanded]"))); }, []);
   const form = useForm({
     defaultValues: { q: "", by: "", wholeWord: true, matchCase: false },
     onSubmit({ value }) {

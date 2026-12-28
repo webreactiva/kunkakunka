@@ -65,12 +65,14 @@ test("private: nothing without signing in, and everything after", async ({ page,
   await expect(page.getByText(/demo/i)).toHaveCount(0);
   await write(page);
   await expect(page.locator(".sync")).toContainText("saved to your account", { timeout: 15_000 });
-  // Someone nobody invited hears the same, and nothing is kept about them
+  // Someone nobody invited hears the same and gets no link. The log tells whoever runs it, in case it was a mistake of theirs
   expect((await request.post(`${PRIVATE}/api/access`, { data: { email: "stranger@example.com", locale: "en" } })).status()).toBe(200);
   await page.goto(`${PRIVATE}/admin`);
   await expect(page.getByRole("heading", { name: "With access" })).toBeVisible();
   await expect(page.getByText("stranger@example.com")).toHaveCount(0);
-  expect(readFileSync("test-results/private/log.txt", "utf8")).not.toContain("stranger@example.com");
+  const log = readFileSync("test-results/private/log.txt", "utf8");
+  expect(log).toContain("stranger@example.com asked for a link and has no access");
+  expect(log).not.toContain("link for stranger@example.com");
 });
 
 test("open: a demo for everyone, and an account for whoever wants it", async ({ page, browser }) => {
@@ -83,7 +85,7 @@ test("open: a demo for everyone, and an account for whoever wants it", async ({ 
   const admin = await (await browser.newContext()).newPage();
   await admin.goto(`${OPEN}/signin`);
   await enter(admin, "open", "admin@example.com");
-  await expect(admin.getByRole("button", { name: "Record" })).toBeVisible();
+  await expect(admin.locator(".sync")).toContainText("saved to your account");
   await admin.goto(`${OPEN}/admin`);
   await expect(admin.getByText("new@example.com")).toBeVisible();
   expect((await admin.request.put(`${OPEN}/api/admin`, { data: { email: "new@example.com", do: "close" } })).status()).toBe(200);

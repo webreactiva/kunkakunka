@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const keep = { ...process.env };
-beforeEach(() => { vi.resetModules(); for (const k of ["MODE", "REGISTRATION", "BASE_URL", "MAX_USER_MB", "MAX_AUDIO_MB", "AI_DAILY_LIMIT"]) delete process.env[k]; process.env.DATABASE_URL = `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`; });
+beforeEach(() => { vi.resetModules(); for (const k of ["MODE", "REGISTRATION", "BASE_URL", "MAX_USER_MB", "MAX_AUDIO_MB", "AI_DAILY_TOKENS", "AI_DAILY_TOKENS_ALL"]) delete process.env[k]; process.env.DATABASE_URL = `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`; });
 afterEach(() => { process.env = { ...keep }; });
 const env = async (e: Record<string, string>) => { Object.assign(process.env, e); return (await import("../src/server/env.ts")).env; };
 
 it("just installed, it has no accounts and no limits", async () => {
-  expect(await env({})).toMatchObject({ mode: "local", open: false, maxUserBytes: Infinity, maxAudioBytes: Infinity, ai: { perDay: Infinity } });
+  expect(await env({})).toMatchObject({ mode: "local", open: false, maxUserBytes: Infinity, maxAudioBytes: Infinity, ai: { perDay: 20_000, perDayAll: Infinity } });
 });
 it("with a public address and no MODE, nobody comes in without signing in", async () => {
   expect(await env({ BASE_URL: "https://notes.example.com" })).toMatchObject({ mode: "private", open: false });

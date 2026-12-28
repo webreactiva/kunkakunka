@@ -16,7 +16,7 @@ Record a note, or open an audio or video file. The text is made inside your brow
 - It understands English, Spanish, Italian and Portuguese. The app is in English and Spanish.
 - The speech engine is [tinyasr](https://github.com/dkaraush/tinyasr), a 40 MB download. [Others can be plugged in](docs/speech-engines.md).
 - If you want, an AI looks for misheard words in the text of a note. It is off until you set it up, and you review each change.
-- No analytics, and the page cannot talk to any server but its own.
+- No analytics, and the page only talks to its own server.
 
 ## Install it
 
@@ -54,7 +54,7 @@ The reference is another automatic transcript, so it is good for comparing, not 
 
 - It misspells names and technical terms, and not always the same way.
 - With several people it skips short sentences. It does not say who is speaking.
-- We have not measured it on real phones, nor tried Firefox. Settings > Test this device does it on yours.
+- It has been used on an iPhone, where the sound of the player failed. That has been changed since, and is not confirmed on one yet. We have not measured its speed on phones, nor tried Firefox. Settings > Test this device does it on yours.
 
 ## Where your things are
 

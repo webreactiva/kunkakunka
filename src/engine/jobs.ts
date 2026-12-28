@@ -3,7 +3,7 @@ import type { Paragraph } from "../../shared/transcript.ts";
 import { keepAwake } from "../lib/awake.ts";
 import { createAtom } from "@tanstack/react-store";
 import { demoSpent, maxSeconds, takeDemo } from "../lib/demo.ts";
-import { edit, localAudio, notes, setAudio } from "../lib/store.ts";
+import { edit, kv, localAudio, notes, setAudio } from "../lib/store.ts";
 import { messages } from "../i18n/index.ts";
 import { transcribed } from "../lib/thanks.ts";
 import { toast } from "../lib/toast.ts";
@@ -72,11 +72,32 @@ export function cancel(id: string) {
   update(id, null);
 }
 
+/** Stops writing the text, but its audio is still got ready to be saved. */
+export function cancelText(id: string) {
+  cancel(id);
+  if (notes.get(id)?.local?.ready === false) enqueue(id, null);
+}
+
+/**
+ * Notes whose audio was being prepared when the app was closed. Only that: writing the text is asked for again. If it has failed
+ * twice, the audio goes to the account as it is.
+ */
+export async function goOn() {
+  const live = new Set((await navigator.locks?.query())?.held?.map((l) => l.name)), before = (await kv.get<Record<string, number>>("tries")) ?? {}, tries: Record<string, number> = {};
+  const left = notes.toArray.filter((n) => !n.deleted && n.local && !n.local.ready && !live.has(`job:${n.id}`) && !jobs.get().has(n.id));
+  for (const n of left) tries[n.id] = (before[n.id] ?? 0) + 1;
+  await kv.set("tries", tries);
+  for (const n of left) if (tries[n.id] > 2) await edit(n.id, { local: { ...n.local!, ready: true } }); else enqueue(n.id, null);
+}
+
 async function next() {
   if (current || !queue.length) return;
   const asked = queue.shift()!;
-  const awake = keepAwake();
-  await new Promise<void>((end) => { current = { id: asked.id, worker: null, end }; void start(asked, end); });
+  const awake = keepAwake(), work = async () => { if (!gone) await new Promise<void>((end) => { current = { id: asked.id, worker: null, end }; void start(asked, end); }); };
+  let gone = false;
+  // The lock tells the other tabs that it is being done
+  current = { id: asked.id, worker: null, end: () => { gone = true; } };
+  await (navigator.locks ? navigator.locks.request(`job:${asked.id}`, { mode: "shared" }, work) : work());
   (current as Running | null)?.worker?.terminate();
   current = null;
   awake();

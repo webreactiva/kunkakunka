@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt, max, ne, notInArray, sql, sum } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, max, ne, notInArray, sql, sum, type SQL } from "drizzle-orm";
 import { CHUNK, type AudioRef, type NoteData, type PutAudio, type PutNote, type SyncedNote, type SyncPage } from "../../shared/api.ts";
 import type { Paragraph } from "../../shared/transcript.ts";
 import { database, type Db } from "./db.ts";
@@ -6,7 +6,7 @@ import { env } from "./env.ts";
 import { HttpError } from "./http.ts";
 import { aiUse, audio, audioChunk, note, user } from "./schema.ts";
 
-const PAGE = 20;
+const PAGE = 20, PAGE_BYTES = 4e6;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = typeof note.$inferSelect;
 
@@ -48,11 +48,26 @@ async function withAudio(db: Db | Tx, rows: Row[]): Promise<SyncedNote[]> {
   return rows.map((r) => toSynced(r, refs.find((a) => a.id === r.audioId)));
 }
 
+/** What a note takes, without its audio. */
+const weight = sql<number>`500 + octet_length(coalesce(${note.paragraphs}, '')) + octet_length(coalesce(${note.peaks}, ''))`;
+
 export async function changesSince(userId: string, since: number): Promise<SyncPage> {
   const db = await database();
-  const rows = await db.select().from(note).where(and(eq(note.userId, userId), gt(note.rev, since))).orderBy(asc(note.rev)).limit(PAGE + 1);
-  const page = rows.slice(0, PAGE);
-  return { notes: await withAudio(db, page), cursor: page.at(-1)?.rev ?? since, more: rows.length > PAGE };
+  const next = await db.select({ rev: note.rev, bytes: weight }).from(note).where(and(eq(note.userId, userId), gt(note.rev, since))).orderBy(asc(note.rev)).limit(PAGE + 1);
+  const [{ last }] = await db.select({ last: max(note.rev) }).from(note).where(eq(note.userId, userId));
+  // At least one, however big
+  let n = 0;
+  for (let bytes = 0; n < Math.min(PAGE, next.length) && (!n || bytes + next[n].bytes <= PAGE_BYTES); n++) bytes += next[n].bytes;
+  const cursor = next[n - 1]?.rev ?? since;
+  const page = n ? await db.select().from(note).where(and(eq(note.userId, userId), gt(note.rev, since), lte(note.rev, cursor))).orderBy(asc(note.rev)) : [];
+  return { notes: await withAudio(db, page), cursor, more: next.length > n, last: last ?? 0 };
+}
+
+/** Bytes in the account, with the text of the notes, except `noteId`, and the audios that `which` says. */
+async function used(tx: Tx, userId: string, noteId: string | null, which: SQL): Promise<number> {
+  const [t] = await tx.select({ n: sum(weight) }).from(note).where(and(eq(note.userId, userId), noteId ? ne(note.id, noteId) : undefined));
+  const [a] = await tx.select({ n: sum(audio.size) }).from(audio).where(and(eq(audio.userId, userId), which));
+  return Number(t.n ?? 0) + Number(a.n ?? 0);
 }
 
 /** Saves a note if the device had seen its last version. If not, returns the one the server has. */
@@ -61,6 +76,7 @@ export async function putNote(userId: string, id: string, body: PutNote): Promis
   return db.transaction(async (tx) => {
     const [cur] = await tx.select().from(note).where(mine(userId, id));
     if (cur && cur.rev !== body.baseRev) return { conflict: (await withAudio(tx, [cur]))[0] };
+    if (env.maxUserBytes < Infinity && (await used(tx, userId, id, inArray(audio.id, tx.select({ id: note.audioId }).from(note).where(and(eq(note.userId, userId), isNotNull(note.audioId)))))) + JSON.stringify([n.paragraphs, n.peaks]).length > env.maxUserBytes) throw new HttpError(413, "quota");
     const rev = await nextRev(tx, userId);
     const row = {
       rev, deleted: false, title: n.title, createdAt: Math.round(n.createdAt), updatedAt: Math.round(n.updatedAt),
@@ -98,7 +114,7 @@ export async function startAudio(userId: string, noteId: string, a: PutAudio): P
   if (a.size > env.maxAudioBytes) throw new HttpError(413, "too-large");
   const db = await database();
   return db.transaction(async (tx) => {
-    const [n] = await tx.select({ id: note.id }).from(note).where(and(mine(userId, noteId), eq(note.deleted, false)));
+    const [n] = await tx.select({ id: note.id, audioId: note.audioId }).from(note).where(and(mine(userId, noteId), eq(note.deleted, false)));
     if (!n) throw new HttpError(404, "not-found");
     const [cur] = await tx.select().from(audio).where(eq(audio.id, id));
     if (cur) {
@@ -113,8 +129,8 @@ export async function startAudio(userId: string, noteId: string, a: PutAudio): P
       await tx.delete(audioChunk).where(inArray(audioChunk.audioId, ids));
       await tx.delete(audio).where(inArray(audio.id, ids));
     }
-    const [{ used }] = await tx.select({ used: sum(audio.size) }).from(audio).where(and(eq(audio.userId, userId), ne(audio.noteId, noteId)));
-    if (Number(used ?? 0) + a.size > env.maxUserBytes) throw new HttpError(413, "quota");
+    // Unfinished ones too. The audio it has now goes away when this one is complete
+    if ((await used(tx, userId, null, ne(audio.id, n.audioId ?? ""))) + a.size > env.maxUserBytes) throw new HttpError(413, "quota");
     await tx.insert(audio).values({ id, userId, noteId, mime: a.mime, size: a.size, createdAt: Date.now() });
     return { have: [] };
   });

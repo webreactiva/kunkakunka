@@ -3,7 +3,6 @@ import { useSelector } from "@tanstack/react-store";
 import { Download } from "pixelarticons/react";
 import { downloading, getModel, modelMB, modelQuery, speechModel } from "../engine/model.ts";
 import { errorText, messages, useI18n } from "../i18n/index.ts";
-import { codeOf } from "../lib/net.ts";
 import { toast } from "../lib/toast.ts";
 
 /** Is the chosen speech model on this device? Undefined until it is known. */
@@ -15,7 +14,8 @@ export function GetModel() {
   const get = useMutation({
     networkMode: "always", mutationFn: getModel,
     onSuccess: (kept) => toast(kept ? messages().modelReady : messages().modelNotKept, undefined, kept ? 5000 : 15_000),
-    onError: (e) => toast(errorText(codeOf(e))),
+    // It fails with the message of the engine
+    onError: (e: { code?: Parameters<typeof errorText>[0] }) => toast(errorText(e.code ?? "server")),
   });
   if (done === null && have !== false) return null;
   const mb = modelMB(model);

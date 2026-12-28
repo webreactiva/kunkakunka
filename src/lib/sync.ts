@@ -11,13 +11,16 @@ import { edit, forget, kv, localAudio, notes, save, setAudio, user, type Note, t
 import { toast } from "./toast.ts";
 
 export const needsUpload = (n: Note) => !n.deleted && !!n.local?.ready && n.remote?.id !== n.local.id;
-export const isPending = (n: Note) => n.owner !== null && (n.dirty || needsUpload(n));
+/** Also while its audio is being prepared: until then the account does not have it. */
+export const isPending = (n: Note) => n.owner !== null && (n.dirty || needsUpload(n) || (!n.deleted && !!n.local && !n.local.ready));
 
 let running: Promise<void> | null = null, again = false;
 export function sync(): Promise<void> {
   if (running) { again = true; return running; }
   running = (async () => {
-    do { again = false; await once(); } while (again);
+    // Not forever: whatever is left waits for the next time
+    let times = 0;
+    do { again = false; await once(); } while (again && ++times < 5);
   })().finally(() => { running = null; });
   return running;
 }
@@ -42,19 +45,29 @@ async function pull(u: User) {
   const key = `cursor:${u.id}`;
   let since = (await kv.get<number>(key)) ?? 0;
   for (let more = true; more;) {
+    // Before asking: another tab may save something meanwhile
+    const seen = notes.toArray.reduce((m, n) => (n.owner === u.id ? Math.max(m, n.rev) : m), since);
     const { body } = await call<SyncPage>(`/api/sync?since=${since}`);
+    if (seen > body.last) { await startAgain(u); since = 0; continue; }
     for (const s of body.notes) await receive(u, s);
     since = body.cursor; more = body.more;
     await kv.set(key, since);
   }
 }
 
+/** The server has gone back to an older copy of its database. What this device has goes up again, and nothing is taken as saved. */
+async function startAgain(u: User) {
+  await kv.set(`cursor:${u.id}`, 0);
+  for (const n of notes.toArray) if (n.owner === u.id && !n.deleted) await save({ ...n, rev: 0, dirty: true, remote: null });
+}
+
 const sameText = (a: Note, b: SyncedNote) => !b.deleted && a.title === b.title && a.lang === b.lang && JSON.stringify(a.paragraphs) === JSON.stringify(b.paragraphs);
 
-async function receive(u: User, s: SyncedNote) {
+/** `sure`: the server says that this is what it has now, whatever its version. */
+async function receive(u: User, s: SyncedNote, sure = false) {
   const mine = notes.get(s.id);
   // Versions are only comparable within the same account
-  if (mine && mine.owner === u.id && mine.rev >= s.rev) return;
+  if (!sure && mine && mine.owner === u.id && mine.rev >= s.rev) return;
   if (mine?.deleted) return save({ ...mine, rev: s.rev });
   if (s.deleted) {
     if (!mine) return;
@@ -63,7 +76,7 @@ async function receive(u: User, s: SyncedNote) {
   }
   if (mine?.dirty && !sameText(mine, s)) await keepCopy(u, mine);
   const { deleted: _, audio, ...data } = s;
-  const keepAudio = mine?.local && (needsUpload(mine) || mine.local.id === audio?.id);
+  const keepAudio = mine?.local && (!mine.local.ready || needsUpload(mine) || mine.local.id === audio?.id);
   await save({ ...data, owner: u.id, dirty: false, deleted: false, remote: audio, local: keepAudio ? mine.local : null });
 }
 
@@ -86,7 +99,7 @@ async function push(u: User, id: string) {
     const { title, createdAt, updatedAt, duration, lang, peaks, paragraphs } = n;
     const json: PutNote = { baseRev: n.rev, note: { title, createdAt, updatedAt, duration, lang, peaks, paragraphs } };
     const { status, body } = await call<{ rev: number; conflict?: SyncedNote }>(`/api/notes/${id}`, { method: "PUT", json }, [409]);
-    if (status === 409) { if (body.conflict) await receive(u, body.conflict); again = true; return; }
+    if (status === 409) { if (body.conflict) await receive(u, body.conflict, true); again = true; return; }
     const now = notes.get(id);
     if (!now) return;
     // Edited while it was travelling: still pending
