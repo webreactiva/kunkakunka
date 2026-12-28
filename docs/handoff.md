@@ -69,7 +69,7 @@ La página principal pesa unos 245 kB comprimida; TanStack DB es unos 75. Se baj
 
 ## Lo siguiente
 
-1. Fase 0. Si Safari de iPhone cierra la pestaña: un hilo o `beam` 1 (`src/engine/jobs.ts`).
+1. Fase 0. Si Safari de iPhone cierra la pestaña: un hilo (`src/engine/threads.ts`) o `beam` 1 (`src/engine/tinyasr/engine.ts`).
 2. En el servidor: `ADMIN_EMAILS`, SMTP y copia de seguridad del SQLite.
 3. Publicar el repo, si la fase 0 convence.
 

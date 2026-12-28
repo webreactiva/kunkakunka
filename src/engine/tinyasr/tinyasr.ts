@@ -1,6 +1,6 @@
 // tinyasr's C API over WebAssembly, with helper threads where the page is cross-origin isolated.
 // The threading protocol follows web/index.html of tinyasr (GPL-3.0-or-later, https://github.com/dkaraush/tinyasr).
-import type { RawWord } from "../../shared/transcript.ts";
+import type { RawWord } from "../../../shared/transcript.ts";
 
 type Fn = (...a: number[]) => number;
 export type Exports = Record<string, Fn> & {
@@ -135,11 +135,4 @@ export class TinyAsr {
       finish: () => { this.x.tinyasr_file_finish(f); const w = drain(); this.x.tinyasr_file_free(f); return w; },
     };
   }
-}
-
-export function concat(parts: Float32Array[], n: number) {
-  const out = new Float32Array(n);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
 }

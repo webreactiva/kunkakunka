@@ -7,23 +7,24 @@ import { edit, localAudio, notes, setAudio } from "../lib/store.ts";
 import { messages } from "../i18n/index.ts";
 import { toast } from "../lib/toast.ts";
 import { isDownloaded } from "./assets.ts";
-import { askToKeep, modelChanged } from "./model.ts";
-import type { EngineErrorCode, EngineEvent, Job, SpeechLang } from "./protocol.ts";
+import { askToKeep, modelChanged, modelMB, rememberLang, speechModel, usualLang } from "./model.ts";
+import type { EngineErrorCode, EngineEvent, Job } from "./protocol.ts";
+import type { SpeechModel } from "./speech.ts";
 import { threads } from "./threads.ts";
-
-export const BEAM = 4;
 
 export interface JobState {
   phase: "queued" | "starting" | "download" | "work" | "error";
   /** False when it only compresses the audio. */
   asr: boolean;
   done: number;
-  lang: SpeechLang | null;
+  /** What there is to download, if it is not here. */
+  mb: number;
+  lang: string | null;
   paragraphs: Paragraph[];
   error: EngineErrorCode | "storage" | "network" | null;
 }
 export const jobs = createAtom<ReadonlyMap<string, JobState>>(new Map());
-const START: JobState = { phase: "queued", asr: true, done: 0, lang: null, paragraphs: [], error: null };
+const START: JobState = { phase: "queued", asr: true, done: 0, mb: 0, lang: null, paragraphs: [], error: null };
 
 /** The text written while recording. It stays on screen until the good one covers it. */
 const drafts = new Map<string, Paragraph[]>();
@@ -32,7 +33,9 @@ const over = (done: Paragraph[], draft: Paragraph[]) => {
   return [...done, ...draft.map((p) => p.filter((w) => w[1] >= at)).filter((p) => p.length)];
 };
 
-const queue: { id: string; lang: SpeechLang | "auto" | null }[] = [];
+/** With the model that was chosen when it was asked for. Without a language, it is only compressed. */
+interface Asked { id: string; lang: string | null; model: SpeechModel }
+const queue: Asked[] = [];
 interface Running { id: string; worker: Worker | null; end: () => void }
 let current: Running | null = null;
 
@@ -45,14 +48,19 @@ function update(id: string, change: Partial<JobState> | null) {
 /** After recording or opening a file: compresses it, and transcribes it if the model is already here. */
 export async function processNew(id: string, draft?: Paragraph[]) {
   if (draft?.length) drafts.set(id, draft);
-  enqueue(id, !demoSpent() && (await isDownloaded(threads())) ? "auto" : null);
+  const model = speechModel.get();
+  enqueue(id, !demoSpent() && (await isDownloaded(model, threads())) ? usualLang(model) : null, model);
 }
-export const transcribe = (id: string, lang: SpeechLang | "auto") => enqueue(id, lang);
+/** Where the model cannot tell the language, the one people choose is the one for the next notes. */
+export function transcribe(id: string, lang: string) {
+  if (!speechModel.get().detects) rememberLang(lang);
+  enqueue(id, lang);
+}
 
-function enqueue(id: string, lang: SpeechLang | "auto" | null) {
+function enqueue(id: string, lang: string | null, model = speechModel.get()) {
   const at = queue.findIndex((q) => q.id === id);
   if (at >= 0) queue.splice(at, 1);
-  queue.push({ id, lang });
+  queue.push({ id, lang, model });
   if (current?.id !== id) update(id, { ...START, asr: lang !== null, paragraphs: (lang && drafts.get(id)) || [] });
   void next();
 }
@@ -65,23 +73,23 @@ export function cancel(id: string) {
 
 async function next() {
   if (current || !queue.length) return;
-  const { id, lang } = queue.shift()!;
+  const asked = queue.shift()!;
   const awake = keepAwake();
-  await new Promise<void>((end) => { current = { id, worker: null, end }; void start(id, lang, end); });
+  await new Promise<void>((end) => { current = { id: asked.id, worker: null, end }; void start(asked, end); });
   (current as Running | null)?.worker?.terminate();
   current = null;
   awake();
   void next();
 }
 
-async function start(id: string, lang: SpeechLang | "auto" | null, end: () => void) {
+async function start({ id, lang, model }: Asked, end: () => void) {
   const fail = (error: JobState["error"]) => { update(id, { phase: "error", error }); end(); };
   const mine = () => current?.id === id && current.end === end;
   const note = notes.get(id);
   if (!note) return end();
   const draft = (lang && drafts.get(id)) || [];
   drafts.delete(id);
-  update(id, { ...START, asr: lang !== null, phase: "starting", paragraphs: draft });
+  update(id, { ...START, asr: lang !== null, phase: "starting", mb: modelMB(model), paragraphs: draft });
   let source = await localAudio(id);
   if (!source && note.remote) {
     try { source = await fetch(`/api/audio/${note.remote.id}`).then((r) => (r.ok ? r.blob() : undefined)); } catch { /* below */ }
@@ -93,7 +101,7 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
   const worker = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
   current!.worker = worker;
   worker.onerror = (e) => { console.error(e.message); fail("engine"); };
-  let paragraphs: Paragraph[] = [], heard: SpeechLang | null = lang === "auto" ? null : lang, spoken = lang !== null, asked = false;
+  let paragraphs: Paragraph[] = [], heard: string | null = lang === "auto" ? null : lang, spoken = lang !== null, asked = false;
   let allowed: Promise<boolean> = Promise.resolve(true);
   worker.onmessage = async ({ data: e }: MessageEvent<EngineEvent>) => {
     if (!mine()) return;
@@ -129,5 +137,5 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
       }
     }
   };
-  worker.postMessage({ type: "start", source, encode: !!note.local && !note.local.ready, asr: lang && { lang, threads: threads(), beam: BEAM, maxSeconds: maxSeconds() } } satisfies Job);
+  worker.postMessage({ type: "start", source, encode: !!note.local && !note.local.ready, asr: lang === null ? null : { model: model.id, lang, threads: threads(), maxSeconds: maxSeconds() } } satisfies Job);
 }

@@ -17,4 +17,10 @@ export const locale = createAtom<Locale>(initial());
 export function setLocale(l: Locale) { localStorage.setItem(KEY, l); locale.set(l); }
 export const messages = () => LOCALES[locale.get()].messages;
 export function useI18n() { const l = useSelector(locale); return { t: LOCALES[l].messages, locale: l }; }
+/** The name of a language, from its code, in the language of the app. */
+export function langName(code: string, l: string) {
+  let name = code;
+  try { name = new Intl.DisplayNames(l, { type: "language" }).of(code) ?? code; } catch { /* not a code */ }
+  return name.slice(0, 1).toLocaleUpperCase(l) + name.slice(1);
+}
 export const errorText = (code: string) => messages().errors[code] ?? messages().errors.server;

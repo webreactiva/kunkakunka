@@ -1,15 +1,17 @@
-// File → decoded in chunks → mono 16 kHz → tinyasr and Opus. The whole audio is never in memory as PCM.
+// File → decoded in chunks → mono 16 kHz → the speech engine and Opus. The whole audio is never in memory as PCM.
 import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, canEncodeAudio, Input, Output, Quality, WebMOutputFormat } from "mediabunny";
 import { appendRaw, trimEmpty, type Paragraph, type RawWord } from "../../shared/transcript.ts";
 import { AssetError, download } from "./assets.ts";
 import { boot } from "./boot.ts";
 import { peakMeter } from "./peaks.ts";
-import { SPEECH_LANGS, type EngineErrorCode, type EngineEvent, type FetchJob, type Job, type SpeechLang } from "./protocol.ts";
-import { RATE, resampler } from "./resample.ts";
-import { concat, type TinyAsr } from "./tinyasr.ts";
+import { modelOf } from "./models.ts";
+import type { EngineErrorCode, EngineEvent, FetchJob, Job } from "./protocol.ts";
+import { concat, RATE, resampler } from "./resample.ts";
+import type { Transcription } from "./speech.ts";
 
 const BITRATE = 24_000;
-const LID_SECONDS = 60;
+/** What is heard to know the language. */
+const HEAD = 60;
 /** Seconds of the compressed copy that are listened to before trusting it. */
 const CHECKED = 30;
 const send = (e: EngineEvent) => postMessage(e);
@@ -28,8 +30,8 @@ onmessage = ({ data }: MessageEvent<Job | FetchJob>) => {
 };
 
 /** Only the download, to have the model here before it is needed. */
-async function fetchModel({ threads }: FetchJob) {
-  const { kept } = await download(threads, (done, total) => send({ type: "download", done, total }));
+async function fetchModel({ model, threads }: FetchJob) {
+  const { kept } = await download(modelOf(model), threads, (done, total) => send({ type: "download", done, total }));
   send({ type: "fetched", kept });
 }
 
@@ -56,7 +58,7 @@ async function run({ source, asr, encode }: Job) {
     peaks.push(pcm);
     if (samples < CHECKED * RATE) for (const v of pcm) loud += v * v;
     await opus?.add(pcm, samples / RATE);
-    speech?.push(pcm);
+    await speech?.push(pcm);
     samples += pcm.length;
   };
 
@@ -74,7 +76,7 @@ async function run({ source, asr, encode }: Job) {
   }
   if (rs) await feed(rs.flush());
   if (!samples) throw new Failure("no-audio", "empty track");
-  speech?.finish();
+  await speech?.finish();
   let audio = (await opus?.finish()) ?? null;
   // It takes the place of the recording: if this browser made a mute copy, the recording stays
   if (audio && !(await sounds(audio, loud).catch((e) => { console.warn("compressed audio:", e); return false; }))) audio = null;
@@ -98,11 +100,11 @@ async function sounds(copy: Blob, expected: number) {
 }
 
 async function openSpeech(o: NonNullable<Job["asr"]>) {
-  const t0 = performance.now();
-  const { x, lid, vad, kept } = await boot(o.threads, (done, total) => send({ type: "download", done, total }));
-  send({ type: "ready", threads: x.threads, loadMs: performance.now() - t0, kept });
+  const t0 = performance.now(), model = modelOf(o.model);
+  const { engine, threads, kept } = await boot(model, o.threads, (done, total) => send({ type: "download", done, total }));
+  send({ type: "ready", threads, loadMs: performance.now() - t0, kept });
 
-  let file: ReturnType<TinyAsr["open"]> | null = null, paragraphs: Paragraph[] = [];
+  let file: Transcription | null = null, paragraphs: Paragraph[] = [];
   let head: Float32Array[] = [], held = 0, wait: Float32Array[] = [], waiting = 0;
 
   const words = (raw: RawWord[]) => {
@@ -111,31 +113,30 @@ async function openSpeech(o: NonNullable<Job["asr"]>) {
     paragraphs = appendRaw(paragraphs, raw);
     send({ type: "words", from, paragraphs: trimEmpty(paragraphs.slice(from)) });
   };
-  const start = (lang: SpeechLang) => {
-    file = x.open(lang, o.beam);
-    for (const c of head) words(file.push(c));
+  const start = async (lang: string) => {
+    file = engine.transcribe(lang, o.tuning);
+    for (const c of head) words(await file.push(c));
     head = [];
   };
-  const guess = () => {
-    const r = x.detect(lid, vad, concat(head, held), SPEECH_LANGS);
-    const lang = (r?.lang ?? "en") as SpeechLang;
+  const guess = async () => {
+    const r = await engine.detect?.(concat(head, held)), lang = r?.lang ?? model.langs[0];
     send({ type: "lang", lang, confidence: r?.confidence ?? 0 });
-    start(lang);
+    await start(lang);
   };
-  if (o.lang !== "auto") start(o.lang);
+  if (o.lang !== "auto") await start(o.lang);
 
-  // Half a second at a time: decoders give tiny pieces, and each call into WebAssembly has a cost
-  const flush = () => {
+  // Half a second at a time: decoders give tiny pieces, and each call into the engine has a cost
+  const flush = async () => {
     if (!waiting) return;
     const c = concat(wait, waiting);
     wait = []; waiting = 0;
-    if (file) return words(file.push(c));
+    if (file) return words(await file.push(c));
     head.push(c); held += c.length;
-    if (held >= LID_SECONDS * RATE) guess();
+    if (held >= HEAD * RATE) await guess();
   };
   return {
-    push(pcm: Float32Array) { wait.push(pcm); waiting += pcm.length; if (waiting >= RATE / 2) flush(); },
-    finish() { flush(); if (!file) guess(); words(file!.finish()); },
+    async push(pcm: Float32Array) { wait.push(pcm); waiting += pcm.length; if (waiting >= RATE / 2) await flush(); },
+    async finish() { await flush(); if (!file) await guess(); words(await file!.finish()); },
   };
 }
 

@@ -2,9 +2,8 @@ import { canDecodeAudio, canEncodeAudio } from "mediabunny";
 import { useQuery } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-store";
 import { useState } from "react";
-import { canThread, hasRelaxedSimd } from "../engine/assets.ts";
-import { BEAM } from "../engine/jobs.ts";
-import { threads } from "../engine/threads.ts";
+import { speechModel, usualLang } from "../engine/model.ts";
+import { canThread, hasRelaxedSimd, threads } from "../engine/threads.ts";
 import type { EngineEvent, Job } from "../engine/protocol.ts";
 import { useI18n } from "../i18n/index.ts";
 import { user } from "../lib/store.ts";
@@ -40,17 +39,17 @@ export function Diagnostics() {
 
   const test = (source: Blob, name: string) => new Promise<void>((end) => {
     setBusy(true);
-    const w = new Worker(new URL("../engine/engine.worker.ts", import.meta.url), { type: "module" });
+    const model = speechModel.get(), w = new Worker(new URL("../engine/engine.worker.ts", import.meta.url), { type: "module" });
     let ready = "", text = "";
     const finish = (line: string) => { setLog((l) => [...l, `${name}: ${line}`]); w.terminate(); setBusy(false); end(); };
     w.onerror = (e) => finish(`worker error: ${e.message}`);
     w.onmessage = ({ data: e }: MessageEvent<EngineEvent>) => {
-      if (e.type === "ready") ready = `${e.threads} threads, model ready in ${(e.loadMs / 1000).toFixed(1)} s`;
+      if (e.type === "ready") ready = `${e.threads} threads, ${model.name} ready in ${(e.loadMs / 1000).toFixed(1)} s`;
       if (e.type === "words" && text.length < 80) text = e.paragraphs.flat().map((x) => x[0]).join(" ").slice(0, 80);
       if (e.type === "error") finish(`${e.code}: ${e.detail}`);
       if (e.type === "done") finish(`${e.duration.toFixed(1)} s of audio in ${(e.ms / 1000).toFixed(1)} s, ${ready}, compressed copy ${e.audio ? `${Math.round(e.audio.size / 1000)} kB, it sounds` : "not good, the original is kept"}. "${text}"`);
     };
-    w.postMessage({ type: "start", source, encode: true, asr: { lang: "auto", threads: threads(), beam: BEAM, maxSeconds: 0 } } satisfies Job);
+    w.postMessage({ type: "start", source, encode: true, asr: { model: model.id, lang: usualLang(model), threads: threads(), maxSeconds: 0 } } satisfies Job);
   });
 
   const report = [...rows.map(([k, v]) => `${k}: ${v}`), ...log].join("\n");

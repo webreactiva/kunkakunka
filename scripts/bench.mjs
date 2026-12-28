@@ -1,5 +1,5 @@
 // Runs the built engine in Chromium over a file and measures time and memory.
-// pnpm build && node scripts/bench.mjs AUDIO [--lang es|auto] [--threads 4] [--beam 4] [--no-encode] [--no-asr] [--out text.txt]
+// pnpm build && node scripts/bench.mjs AUDIO [--model tinyasr] [--lang es|auto] [--threads 4] [--set beam=1] [--no-encode] [--no-asr] [--out text.txt]
 import { execSync } from "node:child_process";
 import { readdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -8,7 +8,9 @@ import { serve } from "srvx";
 import { staticMiddleware } from "srvx/static";
 import { headers } from "../serve.config.mjs";
 
-const { values: o, positionals: [audio] } = parseArgs({ allowPositionals: true, options: { lang: { type: "string", default: "auto" }, threads: { type: "string", default: "4" }, beam: { type: "string", default: "4" }, "no-encode": { type: "boolean" }, "no-asr": { type: "boolean" }, out: { type: "string" } } });
+const { values: o, positionals: [audio] } = parseArgs({ allowPositionals: true, options: { model: { type: "string", default: "" }, lang: { type: "string", default: "auto" }, threads: { type: "string", default: "4" }, set: { type: "string", multiple: true, default: [] }, "no-encode": { type: "boolean" }, "no-asr": { type: "boolean" }, out: { type: "string" } } });
+// Numbers for the engine: for tinyasr, `beam`
+const tuning = Object.fromEntries(o.set.map((s) => s.split("=")).map(([k, v]) => [k, +v]));
 const files = staticMiddleware({ dir: "dist/client" });
 const server = serve({ port: 0, silent: true, async fetch(r) {
   const res = new URL(r.url).pathname === "/" ? new Response("<!doctype html><input type=file>", { headers: { "content-type": "text/html" } }) : await files(r, () => new Response("", { status: 404 }));
@@ -34,10 +36,10 @@ const r = await page.evaluate(({ worker, asr, encode }) => new Promise((ok) => {
     if (e.type === "done") ok({ ...e, audio: e.audio?.size, peaks: e.peaks.length, ps, ready, lang });
   };
   w.postMessage({ type: "start", source: document.querySelector("input").files[0], encode, asr });
-}), { worker, encode: !o["no-encode"], asr: o["no-asr"] ? null : { lang: o.lang, threads: +o.threads, beam: +o.beam } });
+}), { worker, encode: !o["no-encode"], asr: o["no-asr"] ? null : { model: o.model, lang: o.lang, threads: +o.threads, tuning } });
 clearInterval(timer);
 if (r.error) { console.error(r.error); process.exitCode = 1; } else {
-  console.log(JSON.stringify({ audio: +r.duration.toFixed(1), seconds: +(r.ms / 1000).toFixed(1), speed: +(r.duration / (r.ms / 1000)).toFixed(1), peakMB: Math.round(peak), threads: r.ready?.threads, beam: +o.beam, lang: r.lang?.lang ?? o.lang, words: r.ps.flat().length, compressedKB: r.audio && Math.round(r.audio / 1000) }));
+  console.log(JSON.stringify({ audio: +r.duration.toFixed(1), seconds: +(r.ms / 1000).toFixed(1), speed: +(r.duration / (r.ms / 1000)).toFixed(1), peakMB: Math.round(peak), threads: r.ready?.threads, ...tuning, lang: r.lang?.lang ?? o.lang, words: r.ps.flat().length, compressedKB: r.audio && Math.round(r.audio / 1000) }));
   if (o.out) writeFileSync(o.out, r.ps.map((p) => p.map((w) => w[0]).join(" ")).join("\n\n") + "\n");
 }
 await browser.close(); await server.close(true);

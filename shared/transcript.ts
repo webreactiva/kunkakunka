@@ -7,10 +7,14 @@ export type Paragraph = Word[];
 export const paragraphText = (p: Paragraph) => p.map((w) => w[0]).join(" ");
 export const plainText = (ps: Paragraph[]) => ps.map(paragraphText).join("\n\n");
 
-/** What tinyasr returns. Paragraph breaks come as "\n\n" words with join. */
+/** What a speech engine returns. `join`: it goes on the word before, without a space. A blank text ends the paragraph. */
 export interface RawWord { text: string; start: number; end: number; join?: boolean }
 
-/** Adds a piece of tinyasr's output to the paragraphs (the last one may still be open). */
+/** For an engine that gives sentences without the times of their words: they share the sentence's, by their length. */
+export const spreadText = (text: string, from: number, to: number): RawWord[] =>
+  spread(text.split(/\s+/).filter(Boolean), from, to).map(([t, start, end]) => ({ text: t, start, end }));
+
+/** Adds a piece of an engine's output to the paragraphs (the last one may still be open). */
 export function appendRaw(ps: Paragraph[], words: RawWord[]): Paragraph[] {
   const out = ps.length ? [...ps.slice(0, -1), [...ps[ps.length - 1]]] : [[]];
   for (const w of words) {

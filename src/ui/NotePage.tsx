@@ -5,8 +5,8 @@ import { ArrowLeft, Copy, Download, Lock, MoreHorizontal, Reload, RobotFace, Sea
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainText, toSrt, type Paragraph } from "../../shared/transcript.ts";
 import { cancel, jobs, transcribe, type JobState } from "../engine/jobs.ts";
-import { SPEECH_LANGS, type SpeechLang } from "../engine/protocol.ts";
-import { errorText, messages, useI18n } from "../i18n/index.ts";
+import { modelMB, speechModel, usualLang } from "../engine/model.ts";
+import { errorText, langName, messages, useI18n } from "../i18n/index.ts";
 import { demo } from "../lib/demo.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
 import { useSelector } from "@tanstack/react-store";
@@ -15,7 +15,6 @@ import { edit, localAudio, notes, remove, user, type Note } from "../lib/store.t
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
-import { MODEL_MB } from "../engine/model.ts";
 import { useModel } from "./Model.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { Player, type PlayerHandle } from "./Player.tsx";
@@ -74,7 +73,7 @@ function Open({ n }: { n: Note }) {
         <p className="meta">
           <time dateTime={new Date(n.createdAt).toISOString()}>{day(n.createdAt, locale)}</time>
           {n.duration > 0 && <span>{clock(n.duration)}</span>}
-          {n.lang && <span>{t.langs[n.lang] ?? n.lang}</span>}
+          {n.lang && <span>{langName(n.lang, locale)}</span>}
           {text && <span>{t.words(text.reduce((s, p) => s + p.length, 0))}</span>}
         </p>
         {src && <Player ref={player} src={src} onFail={() => void fix()} peaks={n.peaks} duration={n.duration} onTime={setNow} onSeek={show} />}
@@ -179,17 +178,17 @@ function Again({ n }: { n: Note }) {
 }
 
 function Ask({ n }: { n: Note }) {
-  const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), have = useModel(), d = useLimits(n);
+  const { t, locale } = useI18n(), model = useSelector(speechModel), [lang, setLang] = useState(usualLang(model)), have = useModel(), d = useLimits(n);
   if (d.long || d.spent) return <div className="notice"><Lock /><p><strong>{d.long ? t.demoLong(d.minutes) : t.demoSpent(d.perDay)}</strong> {d.long ? t.demoLongWhy : t.demoSpentWhy} <Link to="/signin">{t.askAccess}</Link></p></div>;
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); transcribe(n.id, lang); }}>
       <label>{t.spokenLang}
-        <select value={lang} onChange={(e) => setLang(e.target.value as SpeechLang)}>
-          <option value="auto">{t.auto}</option>
-          {SPEECH_LANGS.map((l) => <option key={l} value={l}>{t.langs[l]}</option>)}
+        <select value={lang} onChange={(e) => setLang(e.target.value)}>
+          {model.detects && <option value="auto">{t.auto}</option>}
+          {model.langs.map((l) => <option key={l} value={l}>{langName(l, locale)}</option>)}
         </select>
       </label>
-      {have === false && <div className="notice"><Download /><p><strong>{t.modelTitle(MODEL_MB)}</strong> {t.modelWhy}</p></div>}
+      {have === false && <div className="notice"><Download /><p><strong>{t.modelTitle(modelMB(model))}</strong> {t.modelWhy}</p></div>}
       <button className="main" disabled={have === undefined}>{have === false ? t.downloadAndTranscribe : t.transcribe}</button>
       <p className="hint">{t.privacyLine}{d.demo && d.perDay > 0 && ` ${t.demoLeft(d.left, d.perDay)}`}</p>
     </form>
@@ -197,12 +196,12 @@ function Ask({ n }: { n: Note }) {
 }
 
 function Progress({ id, job }: { id: string; job: JobState }) {
-  const { t } = useI18n(), p = Math.round(job.done * 100);
+  const { t, locale } = useI18n(), p = Math.round(job.done * 100);
   if (job.phase === "error") return <p className="error" role="alert">{errorText(job.error!)}</p>;
-  const text = job.phase === "queued" ? t.queued : job.phase === "download" ? t.downloading(Math.round(job.done * MODEL_MB), MODEL_MB) : !job.asr ? t.compressing : job.phase === "starting" ? t.starting : t.transcribing(p);
+  const text = job.phase === "queued" ? t.queued : job.phase === "download" ? t.downloading(Math.round(job.done * job.mb), job.mb) : !job.asr ? t.compressing : job.phase === "starting" ? t.starting : t.transcribing(p);
   return (
     <div className="progress">
-      <label>{text}{job.lang && <>. {t.heardLang(t.langs[job.lang])}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>
+      <label>{text}{job.lang && <>. {t.heardLang(langName(job.lang, locale))}</>}<progress value={job.phase === "download" || job.phase === "work" ? job.done : undefined} /></label>
       {job.asr && <button onClick={() => cancel(id)}>{t.cancel}</button>}
     </div>
   );
