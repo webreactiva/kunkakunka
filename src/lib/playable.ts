@@ -5,8 +5,8 @@ import { ALL_FORMATS, BlobSource, BufferTarget, canEncodeAudio, Conversion, Inpu
 /** What AAC takes to sound like the 24 kbps of Opus. */
 export const AAC = { codec: "aac", quality: new Quality({ bitrate: 48_000 }), numberOfChannels: 1, sampleRate: 16_000 } as const;
 export const canAac = () => canEncodeAudio("aac", AAC).catch(() => false);
-/** Without compression it is 2 MB a minute: beyond this it is not worth it. */
-const WAV_SECONDS = 1800;
+/** A WAV has nothing that can fail, but it takes 2 MB a minute. Up to here it goes first; if there is no AAC, up to three times as long. */
+const SHORT = 600;
 
 export type Way = "aac" | "wav" | "opus-mp4";
 export async function convert(b: Blob, way: Way, onProgress?: (p: number) => void): Promise<Blob> {
@@ -29,7 +29,7 @@ export async function convert(b: Blob, way: Way, onProgress?: (p: number) => voi
 }
 
 export async function toPlayable(b: Blob, seconds: number, onProgress?: (p: number) => void): Promise<Blob> {
-  const ways: Way[] = [...((await canAac()) ? ["aac" as const] : []), ...(seconds <= WAV_SECONDS ? ["wav" as const] : []), "opus-mp4"];
+  const ways: Way[] = [...(seconds <= SHORT ? ["wav" as const] : []), ...((await canAac()) ? ["aac" as const] : []), ...(seconds > SHORT && seconds <= 3 * SHORT ? ["wav" as const] : []), "opus-mp4"];
   let why: unknown;
   for (const w of ways) try { return await convert(b, w, onProgress); } catch (e) { console.warn(`${w}:`, e); why = e; }
   throw why;

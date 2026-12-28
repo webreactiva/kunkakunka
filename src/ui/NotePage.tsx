@@ -117,7 +117,7 @@ function Open({ n }: { n: Note }) {
 
 /**
  * From this device if it is here; if not, from the account. Where the format is not to be trusted, a copy in another one, which is
- * kept for the next time. `making`: how much of it is done. `fix`: the player has failed.
+ * kept for the next time if it took a while. `making`: how much of it is done. `fix`: the player has failed.
  */
 function useAudio(n: Note) {
   const [src, setSrc] = useState<string | null>(null), [making, setMaking] = useState<number | null>(null), url = useRef<string | null>(null), tried = useRef(false);
@@ -130,7 +130,8 @@ function useAudio(n: Note) {
     setMaking(0);
     try {
       const kept = await localAudio(playing(n.id)), b = kept ?? (await (await import("../lib/playable.ts")).toPlayable(await original(), n.duration, (p) => { if (mine === turn.current) setMaking(p); }));
-      if (!kept) await setAudio(playing(n.id), b).catch(() => {});
+      // A WAV is quick to make and takes a lot of space
+      if (!kept && b.type !== "audio/wav") await setAudio(playing(n.id), b).catch(() => {});
       if (mine === turn.current) show(b);
     } catch (e) {
       console.warn("audio:", e);
