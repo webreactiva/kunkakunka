@@ -115,7 +115,7 @@ pnpm build
 
 and start it again. The database is updated on start. With Docker, `git pull` and `docker compose up -d --build`.
 
-**From a version before `MODE` existed** (December 2026): they all worked as `demo` with `REGISTRATION=closed`. Set `MODE=demo` before updating, or the page will ask everyone to sign in. With Docker, remove `DATABASE_URL` from `.env` if it is a `file:` address, so that it uses the volume.
+**From a version before `MODE` existed** (December 2026): they all worked as `demo` with `REGISTRATION=closed`. Set `MODE=demo` before updating, or the page will ask everyone to sign in.
 
 ## Every setting
 

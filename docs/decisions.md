@@ -39,7 +39,7 @@ The reference of the 74 minutes is another automatic transcript.
 - Going through the whole app with a screen reader.
 - Many users on one server.
 
-**Audio in Safari.** On an iPhone the transcription was right and the player was silent. Two causes are known, and there may be more:
+**Audio in Safari.** On an iPhone the transcription was right and the player was silent. Two causes are likely, and there may be more:
 
 - While recording, the sound goes to the earpiece and obeys the silent switch. `soundFor` in `src/lib/session.ts` says what comes next, recording or playing.
 - Safari can fail with Opus in WebM that comes from the page itself, sometimes without an error ([WebKit bug 245428](https://bugs.webkit.org/show_bug.cgi?id=245428)). That was the format of every note. So in Safari nothing waits for an error: it records in MP4, and any note in another format gets a copy before it is played (`src/lib/playable.ts`), WAV if it is short and AAC if it is long.

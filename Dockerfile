@@ -16,7 +16,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/migrations ./migrations
 COPY --from=build /app/package.json /app/serve.mjs /app/serve.config.mjs /app/LICENSE ./
-RUN mkdir /data && chown node /data
+# The link: with DATABASE_URL empty, or as it is outside Docker, the data goes to the volume too
+RUN mkdir /data && chown node /data && ln -s /data /app/data
 USER node
 VOLUME /data
 EXPOSE 3000

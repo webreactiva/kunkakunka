@@ -68,6 +68,8 @@ test("another engine can be chosen, and does the whole work", async ({ page }) =
     await lang.selectOption("es");
     await page.getByRole("button", { name: "Transcribe", exact: true }).click();
     await expect(page.locator(".transcript")).toContainText("heard es 4.0", { timeout: 20_000 });
+    // The second transcription is thanked
+    await page.getByRole("dialog", { name: "Thank you for using it" }).getByRole("button", { name: "Close" }).click();
   });
   await test.step("recording works, without the live text", async () => {
     await page.getByRole("button", { name: "Record" }).click();
