@@ -183,6 +183,7 @@ export const en = {
   outdated: "The app has been updated in another tab. Reload this one to go on.",
   brokenTitle: "This browser does not let the app keep anything",
   brokenWhy: "The notes are kept in the browser, and it has refused. It happens in some private windows, or when site data is blocked. Try a normal window, or free some space.",
+  tooShort: "Nothing was recorded: it was too short.",
   recordingEnded: "Recording finished", writing: "Transcribing", textReady: "The text is ready",
   noRoom: "This device has no space left. What you say from now on is only in memory: finish soon, and do not close the app.",
   unsaved: "The recording is not saved.", unsavedWhy: "This device has no space for it. Free some and try again, or download the audio. Do not close the app before that.",

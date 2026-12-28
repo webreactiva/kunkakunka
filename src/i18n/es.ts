@@ -185,6 +185,7 @@ export const es: Messages = {
   outdated: "La aplicación se ha actualizado en otra pestaña. Recarga esta para seguir.",
   brokenTitle: "Este navegador no deja que la aplicación guarde nada",
   brokenWhy: "Las notas se guardan en el navegador, y se ha negado. Pasa en algunas ventanas privadas o si se bloquean los datos de los sitios. Prueba en una ventana normal o libera espacio.",
+  tooShort: "No se ha grabado nada: ha sido demasiado corta.",
   recordingEnded: "Grabación terminada", writing: "Transcribiendo", textReady: "El texto está listo",
   noRoom: "No queda espacio en este dispositivo. Lo que digas desde ahora solo está en la memoria: termina pronto y no cierres la aplicación.",
   unsaved: "La grabación no está guardada.", unsavedWhy: "No cabe en este dispositivo. Libera espacio y prueba otra vez, o descarga el audio. No cierres la aplicación antes.",

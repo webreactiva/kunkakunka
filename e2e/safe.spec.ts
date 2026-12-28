@@ -149,9 +149,26 @@ test("while recording, the controls are on the screen of a small phone", async (
   await expect(end).toBeInViewport({ ratio: 1 });
   await expect(end).toBeFocused();
   await expect(page.locator(".heard")).toHaveText("Recording");
+  await expect(page.getByRole("timer")).toHaveText("0:01");
   await end.click();
   await expect(page.locator("#main")).toBeFocused();
   await expect(page.locator(".heard")).toHaveText("Recording finished");
+});
+
+test("finished before there is any sound, it says so", async ({ page }) => {
+  // As fast as the page can: the recorder has not had time to give anything
+  await page.addInitScript(() => {
+    let done = false;
+    new MutationObserver(() => {
+      const b = document.querySelector<HTMLElement>(".dock.live .main");
+      if (b && !done) { done = true; setTimeout(() => b.click()); }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(LOCAL);
+  await page.getByRole("button", { name: "Record" }).click();
+  await expect(page.getByText("Nothing was recorded")).toBeVisible();
+  await expect(page.locator("#main")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Record" })).toBeVisible();
 });
 
 test("an older copy of the server gets back what the devices have", async ({ page }) => {

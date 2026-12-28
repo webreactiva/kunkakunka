@@ -22,7 +22,8 @@ export function Dock({ onFiles }: { onFiles: (f: Iterable<File>) => void }) {
     const draft = endLive();
     try {
       const id = await stopRecording(true);
-      if (!id) return;
+      // Finished before there was any sound to keep
+      if (!id) { if (recorder.get().phase === "off") { toast(messages().tooShort); requestAnimationFrame(() => keepFocus()); } return; }
       await navigate({ to: "/n/$id", params: { id } });
       requestAnimationFrame(() => keepFocus());
       await processNew(id, draft);
