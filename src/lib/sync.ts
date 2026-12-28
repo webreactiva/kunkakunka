@@ -53,7 +53,8 @@ const sameText = (a: Note, b: SyncedNote) => !b.deleted && a.title === b.title &
 
 async function receive(u: User, s: SyncedNote) {
   const mine = notes.get(s.id);
-  if (mine && mine.rev >= s.rev) return;
+  // Versions are only comparable within the same account
+  if (mine && mine.owner === u.id && mine.rev >= s.rev) return;
   if (mine?.deleted) return save({ ...mine, rev: s.rev });
   if (s.deleted) {
     if (!mine) return;
