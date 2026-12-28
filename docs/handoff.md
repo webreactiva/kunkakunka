@@ -1,0 +1,61 @@
+# Handoff
+
+Estado del producto a 28 de diciembre de 2026. Parte del handoff del experimento `tinyasr` de `cursos-y-guias`, con los cambios que pidió el autor.
+
+## Decidido
+
+| Tema | Decisión |
+|---|---|
+| Propósito | Tomar notas de voz, transcribirlas en el dispositivo y guardarlas en la cuenta |
+| Idiomas | Interfaz en inglés y español. Transcribe inglés, español, italiano y portugués, y detecta cuál |
+| Framework | TanStack Start, en modo SPA |
+| Base de datos | SQLite propio. Con `DATABASE_URL=libsql://…` pasa a Turso |
+| Qué se guarda en la cuenta | Texto y audio comprimido (Opus, 24 kbps) |
+| Acceso | Better Auth con enlace por correo |
+| Corrección con IA | Opcional, sobre el texto, con un modelo barato (GPT Luna por OpenRouter) |
+| Licencia | GPL-3.0 o posterior: la de tinyasr |
+| Analítica | Ninguna |
+
+Decisiones tomadas al construirlo, que se pueden cambiar:
+
+- **El audio va dentro de la base de datos**, en trozos de 512 kB. Así hay un solo fichero que copiar y Turso funciona sin otro almacén. Con muchos usuarios saldrá más a cuenta un almacén de objetos.
+- **Se puede usar sin cuenta.** Al entrar, las notas del navegador pasan a la cuenta. Al salir, se quitan del navegador.
+- **Si una nota cambia en dos dispositivos, no se pierde nada**: queda la del servidor y la otra se guarda como copia.
+- **El enlace del correo se puede pegar en la aplicación.** En iPhone, una PWA instalada no comparte la sesión con Safari, y el enlace se abre en Safari.
+- **La IA devuelve cambios sueltos**, no el texto entero: sale más barato, se revisan uno a uno y las palabras conservan su tiempo.
+
+## Medido
+
+Contenedor de 4 núcleos sin GPU, Chromium sin ventana, tinyasr `39021c5`.
+
+| Prueba | Resultado |
+|---|---|
+| 74 min, 4 hilos, `beam` 4, transcribiendo y comprimiendo | 243 s, pico de 441 MB, WER 11,4 % |
+| El núcleo del experimento, un hilo y sin comprimir | 476 s, 359 MB, 11,4 % |
+| Los 5 primeros minutos: 4 hilos con `beam` 4 / `beam` 1 / un hilo con `beam` 4 | 15,7 / 15,1 / 32,1 s |
+| Abrir en el editor una nota de 10.564 palabras | 0,2 s; escribir no se atasca |
+| IA sobre 2.605 palabras (`~openai/gpt-luna-latest`) | 16 s, 39 cambios válidos. No se ha medido cuánto baja el WER |
+
+## Estado de las fases
+
+- **Fase 0, dispositivos: pendiente.** Solo se ha probado Chromium de escritorio. Se hace abriendo `/diagnostics` en cada dispositivo (necesita HTTPS), con la muestra y con un audio de una hora, y copiando el informe.
+- **Fase 1, núcleo: hecha**, salvo dos comprobaciones. El audio de 9 minutos (WER de 6 % o menos) lo tiene el autor. Que cancelar cinco veces no haga crecer la memoria no se ha medido: cada trabajo va en su worker y se cierra al acabar.
+- **Fase 2, interfaz: hecha.** Falta recorrerla con un lector de pantalla.
+- **Fase 3, sin conexión y privacidad: hecha**, con su test en la integración continua.
+- **Fase 4, publicar: pendiente.** Lo decide el autor. El repo es privado, y el enlace «Código fuente» de la página no servirá hasta que sea público.
+
+| Dispositivo | Transcribe la muestra | Una hora | Graba | Formatos que no abre |
+|---|---|---|---|---|
+| Chromium de escritorio (Linux) | Sí | Sí (74 min) | Sí | Probados: mp3, wav, webm |
+| Safari de iPhone | | | | |
+| Chrome de Android | | | | |
+| Firefox | | | | |
+| Safari de Mac | | | | |
+
+## Lo siguiente
+
+1. Fase 0. Si Safari de iPhone cierra la pestaña: un hilo o `beam` 1 (`src/engine/jobs.ts`).
+2. Desplegar: dominio, HTTPS, SMTP y copia de seguridad del SQLite.
+3. Publicar el repo, si la fase 0 convence.
+
+Riesgos que siguen abiertos: Safari sin codificador de Opus (se sube el audio original, que puede pasar del límite de 100 MB) y que el navegador borre los datos de una web que no se usa (con cuenta no se pierden).

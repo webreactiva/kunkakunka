@@ -1,0 +1,64 @@
+import { canDecodeAudio, canEncodeAudio } from "mediabunny";
+import { useEffect, useState } from "react";
+import { canThread, hasRelaxedSimd } from "../engine/assets.ts";
+import { BEAM, threads } from "../engine/jobs.ts";
+import type { EngineEvent, Job } from "../engine/protocol.ts";
+import { useI18n } from "../i18n/index.ts";
+import { toast } from "../lib/toast.ts";
+import { Back } from "./NotePage.tsx";
+
+const CODECS = [["mp3", "mp3"], ["aac", "m4a, mp4, mov"], ["opus", "ogg, webm (WhatsApp)"], ["vorbis", "ogg"], ["flac", "flac"], ["pcm-s16", "wav"]] as const;
+
+/** Phase 0 of the plan, on the device in your hand: what it supports and how fast it goes. */
+export function Diagnostics() {
+  const { t } = useI18n(), [rows, setRows] = useState<[string, string][]>([]), [log, setLog] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      const yes = (b: boolean) => (b ? t.yes : t.no);
+      const est = await navigator.storage?.estimate?.();
+      const r: [string, string][] = [
+        ["Browser", navigator.userAgent],
+        ["Cores", String(navigator.hardwareConcurrency)],
+        ["Cross-origin isolated", yes(self.crossOriginIsolated)],
+        ["Threads", canThread() ? String(threads()) : t.no],
+        ["Relaxed SIMD", yes(hasRelaxedSimd())],
+        ["Recording", typeof MediaRecorder === "undefined" ? t.no : ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].filter((m) => MediaRecorder.isTypeSupported(m)).join(", ") || t.no],
+        ["Compress to Opus", yes(await canEncodeAudio("opus", { numberOfChannels: 1, sampleRate: 16000 }).catch(() => false))],
+        ["Free space", est?.quota ? `${Math.round((est.quota - (est.usage ?? 0)) / 1e6)} MB` : "?"],
+      ];
+      for (const [c, where] of CODECS) r.push([`Opens ${where}`, yes(await canDecodeAudio(c).catch(() => false))]);
+      setRows(r);
+    })();
+  }, [t]);
+
+  const test = (source: Blob, name: string) => new Promise<void>((end) => {
+    setBusy(true);
+    const w = new Worker(new URL("../engine/engine.worker.ts", import.meta.url), { type: "module" });
+    let ready = "", text = "";
+    const finish = (line: string) => { setLog((l) => [...l, `${name}: ${line}`]); w.terminate(); setBusy(false); end(); };
+    w.onerror = (e) => finish(`worker error: ${e.message}`);
+    w.onmessage = ({ data: e }: MessageEvent<EngineEvent>) => {
+      if (e.type === "ready") ready = `${e.threads} threads, model ready in ${(e.loadMs / 1000).toFixed(1)} s`;
+      if (e.type === "words" && text.length < 80) text = e.paragraphs.flat().map((x) => x[0]).join(" ").slice(0, 80);
+      if (e.type === "error") finish(`${e.code}: ${e.detail}`);
+      if (e.type === "done") finish(`${e.duration.toFixed(1)} s of audio in ${(e.ms / 1000).toFixed(1)} s, ${ready}, compressed ${e.audio ? `${Math.round(e.audio.size / 1000)} kB` : "no"}. "${text}"`);
+    };
+    w.postMessage({ type: "start", source, encode: true, asr: { lang: "auto", threads: threads(), beam: BEAM } } satisfies Job);
+  });
+
+  const report = [...rows.map(([k, v]) => `${k}: ${v}`), ...log].join("\n");
+  return (
+    <section className="page">
+      <Back />
+      <h1>{t.diagnostics}</h1>
+      <p>{t.diagIntro}</p>
+      <div className="row">
+        <button className="main" disabled={busy} onClick={async () => test(await (await fetch("/sample.webm")).blob(), "sample")}>{busy ? t.diagRunning : t.diagRun}</button>
+        <label className="button">{t.diagFile}<input type="file" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void test(f, f.name); e.target.value = ""; }} /></label>
+        <button onClick={() => void navigator.clipboard.writeText(report).then(() => toast(t.copied))}>{t.diagCopy}</button>
+      </div>
+      <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      <table><tbody>{rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody></table>
+    </section>
+  );
+}

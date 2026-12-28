@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2024", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "allowJs": true, "strict": true, "noEmit": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true,
+    "allowImportingTsExtensions": true, "verbatimModuleSyntax": true, "erasableSyntaxOnly": true, "types": ["node"]
+  },
+  "include": ["src/server", "shared", "tests", "e2e", "*.config.ts"]
+}

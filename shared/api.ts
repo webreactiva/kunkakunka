@@ -1,0 +1,26 @@
+import type { Edit, Paragraph } from "./transcript.ts";
+
+/** A note as it travels between the device and the account. */
+export interface NoteData {
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  duration: number;
+  /** Spoken language, or null if it has not been transcribed. */
+  lang: string | null;
+  peaks: number[];
+  /** Null until it is transcribed. */
+  paragraphs: Paragraph[] | null;
+}
+export interface AudioRef { id: string; mime: string; size: number }
+export type SyncedNote = { id: string; rev: number } & ({ deleted: true } | ({ deleted: false; audio: AudioRef | null } & NoteData));
+
+export interface SyncPage { notes: SyncedNote[]; cursor: number; more: boolean }
+export interface PutNote { baseRev: number; note: NoteData }
+export interface PutAudio { id: string; mime: string; size: number }
+export interface Config { ai: boolean; maxAudioBytes: number }
+export interface CorrectRequest { paragraphs: string[]; lang: string | null; glossary: string }
+export interface CorrectResponse { edits: Edit[] }
+
+export const CHUNK = 512 * 1024;
+export type ApiError = "unauthorized" | "not-found" | "conflict" | "invalid" | "too-large" | "quota" | "ai-off" | "ai-limit" | "ai-failed" | "not-allowed";

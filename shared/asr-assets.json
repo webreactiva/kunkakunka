@@ -1,0 +1,13 @@
+{
+  "commit": "39021c5372df3d311c9968583c60331e03ab097b",
+  "files": {
+    "tinyasr.wasm": { "from": "web/tinyasr.wasm", "bytes": 885977, "sha256": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7" },
+    "tinyasr-relaxed.wasm": { "from": "web/tinyasr-relaxed.wasm", "bytes": 881201, "sha256": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d" },
+    "tinyasr-mt.wasm": { "from": "web/tinyasr-mt.wasm", "bytes": 940066, "sha256": "80207fee72bef4b7302531f47707c33529e33c2d49f2e6cb9b9f227e8c91676e" },
+    "tinyasr-mt-relaxed.wasm": { "from": "web/tinyasr-mt-relaxed.wasm", "bytes": 935138, "sha256": "a129bb4e1eb5beabd3bdf544fc0491c7d3231d2f01aad5d1273eeb960dc4923f" },
+    "en-es-it-pt.tzf.gz": { "from": "models/en-es-it-pt.tzf.gz", "bytes": 32201841, "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20" },
+    "silero_vad.onnx.gz": { "from": "models/silero_vad.onnx.gz", "bytes": 1936861, "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13" },
+    "tinypar.tpar.gz": { "from": "models/tinypar.tpar.gz", "bytes": 714848, "sha256": "e8b35212b43fd673de7fd86ced813fe44a2b126132a52b1c394d227e04917f4c" },
+    "tinylid.bin.gz": { "from": "models/tinylid.bin.gz", "bytes": 3878012, "sha256": "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79" }
+  }
+}

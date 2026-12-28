@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+public/asr
+test-results
+playwright-report
+.env
+*.log

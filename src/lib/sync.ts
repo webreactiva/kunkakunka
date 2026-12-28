@@ -1,0 +1,132 @@
+// Keeps this device and the account the same. Pull first, then push. Nothing is overwritten without having been seen.
+import { CHUNK, type Config, type PutAudio, type PutNote, type SyncedNote, type SyncPage } from "../../shared/api.ts";
+import { messages } from "../i18n/index.ts";
+import { call, NetError } from "./net.ts";
+import { signal } from "./signal.ts";
+import { edit, forget, kv, localAudio, notes, onEdit, save, setAudio, user, type Note, type User } from "./store.ts";
+import { toast } from "./toast.ts";
+
+export const syncState = signal<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+export const config = signal<Config | null>(null);
+
+export const needsUpload = (n: Note) => !n.deleted && !!n.local?.ready && n.remote?.id !== n.local.id;
+export const isPending = (n: Note) => n.owner !== null && (n.dirty || needsUpload(n));
+
+let running: Promise<void> | null = null, again = false;
+export function sync(): Promise<void> {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do { again = false; await once(); } while (again);
+  })().finally(() => { running = null; });
+  return running;
+}
+
+async function once() {
+  const u = user.get();
+  if (!u || !navigator.onLine) return;
+  syncState.set({ busy: true, error: null });
+  try {
+    await pull(u);
+    // One note that fails (too big, no space left) does not stop the others
+    let failed: string | null = null;
+    for (const id of [...notes.get().keys()]) {
+      if (user.get()?.id !== u.id) return;
+      try { await push(u, id); } catch (e) {
+        if (!(e instanceof NetError) || ["network", "unauthorized", "server"].includes(e.code)) throw e;
+        failed = e.code;
+      }
+    }
+    syncState.set({ busy: false, error: failed });
+  } catch (e) {
+    if (!(e instanceof NetError)) console.error(e);
+    syncState.set({ busy: false, error: e instanceof NetError ? e.code : "server" });
+  }
+}
+
+async function pull(u: User) {
+  const key = `cursor:${u.id}`;
+  let since = (await kv.get<number>(key)) ?? 0;
+  for (let more = true; more;) {
+    const { body } = await call<SyncPage>(`/api/sync?since=${since}`);
+    for (const s of body.notes) await receive(u, s);
+    since = body.cursor; more = body.more;
+    await kv.set(key, since);
+  }
+}
+
+const sameText = (a: Note, b: SyncedNote) => !b.deleted && a.title === b.title && a.lang === b.lang && JSON.stringify(a.paragraphs) === JSON.stringify(b.paragraphs);
+
+async function receive(u: User, s: SyncedNote) {
+  const mine = notes.get().get(s.id);
+  if (mine && mine.rev >= s.rev) return;
+  if (mine?.deleted) return save({ ...mine, rev: s.rev });
+  if (s.deleted) {
+    if (!mine) return;
+    // Deleted there, changed here: the change wins and the note comes back
+    return mine.dirty ? save({ ...mine, rev: s.rev, remote: null }) : forget(s.id);
+  }
+  if (mine?.dirty && !sameText(mine, s)) await keepCopy(u, mine);
+  const { deleted: _, audio, ...data } = s;
+  const keepAudio = mine?.local && (needsUpload(mine) || mine.local.id === audio?.id);
+  await save({ ...data, owner: u.id, dirty: false, deleted: false, remote: audio, local: keepAudio ? mine.local : null });
+}
+
+async function keepCopy(u: User, n: Note) {
+  const id = crypto.randomUUID(), blob = n.local ? await localAudio(n.id) : undefined, t = messages();
+  if (blob) await setAudio(id, blob);
+  await save({ ...n, id, owner: u.id, title: t.conflictCopy(n.title || t.untitled), rev: 0, dirty: true, remote: null, local: blob && n.local ? { ...n.local, id: crypto.randomUUID() } : null });
+  toast(t.conflictMade);
+}
+
+async function push(u: User, id: string) {
+  let n = notes.get().get(id);
+  if (!n || n.owner !== u.id) return;
+  if (n.deleted) {
+    await call(`/api/notes/${id}`, { method: "DELETE" });
+    return forget(id);
+  }
+  if (n.dirty) {
+    const { title, createdAt, updatedAt, duration, lang, peaks, paragraphs } = n;
+    const json: PutNote = { baseRev: n.rev, note: { title, createdAt, updatedAt, duration, lang, peaks, paragraphs } };
+    const { status, body } = await call<{ rev: number; conflict?: SyncedNote }>(`/api/notes/${id}`, { method: "PUT", json }, [409]);
+    if (status === 409) { if (body.conflict) await receive(u, body.conflict); again = true; return; }
+    const now = notes.get().get(id);
+    if (!now) return;
+    // Edited while it was travelling: still pending
+    await save({ ...now, rev: body.rev, dirty: now.updatedAt !== updatedAt });
+  }
+  n = notes.get().get(id);
+  if (n && needsUpload(n)) await upload(n);
+}
+
+async function upload(n: Note) {
+  const blob = await localAudio(n.id), audioId = n.local!.id;
+  if (!blob) return;
+  const json: PutAudio = { id: audioId, mime: blob.type || "audio/webm", size: blob.size };
+  const { body: { have } } = await call<{ have: number[] }>(`/api/notes/${n.id}/audio`, { method: "POST", json });
+  for (let i = 0; i * CHUNK < blob.size; i++) {
+    if (have.includes(i)) continue;
+    await call(`/api/audio/${audioId}/${i}`, { method: "PUT", body: await blob.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer() });
+  }
+  const { body } = await call<{ rev: number; before: number }>(`/api/audio/${audioId}`, { method: "POST" });
+  const now = notes.get().get(n.id);
+  // If the text changed on the server meanwhile, leave our version as it was: the next pull brings the change
+  if (now) await save({ ...now, remote: json, rev: body.before === now.rev ? body.rev : now.rev });
+  if (now && body.before !== now.rev) again = true;
+}
+
+/** The notes made without an account join it. */
+export async function adopt(u: User) {
+  for (const n of notes.get().values()) if (n.owner === null) await edit(n.id, { owner: u.id });
+}
+
+export function startSync() {
+  let timer: ReturnType<typeof setTimeout>;
+  const soon = (ms: number) => { clearTimeout(timer); timer = setTimeout(sync, ms); };
+  onEdit.subscribe(() => soon(1500));
+  addEventListener("online", () => soon(0));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") soon(0); });
+  setInterval(() => { if (document.visibilityState === "visible") soon(0); }, 60_000);
+  call<Config>("/api/config").then((r) => config.set(r.body), () => {});
+  soon(0);
+}

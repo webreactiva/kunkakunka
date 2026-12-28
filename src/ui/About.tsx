@@ -1,0 +1,28 @@
+import { useI18n } from "../i18n/index.ts";
+import { Back } from "./NotePage.tsx";
+
+const PARTS = [
+  ["tinyasr", "https://github.com/dkaraush/tinyasr", "GPL-3.0-or-later"],
+  ["YODAS v3", "https://huggingface.co/datasets/espnet/yodas3", "CC BY 3.0"],
+  ["Silero VAD", "https://github.com/snakers4/silero-vad", "MIT"],
+  ["Mediabunny", "https://mediabunny.dev", "MPL-2.0"],
+  ["Atkinson Hyperlegible Next", "https://www.brailleinstitute.org/freefont/", "OFL-1.1"],
+] as const;
+
+export function About() {
+  const { t } = useI18n();
+  return (
+    <section className="page">
+      <Back />
+      <h1>{t.tagline}</h1>
+      <h2>{t.limitsTitle}</h2>
+      <ul>{t.limits.map((l) => <li key={l}>{l}</li>)}</ul>
+      <h2>{t.whereTitle}</h2>
+      <ul>{t.where.map((l) => <li key={l}>{l}</li>)}</ul>
+      <h2>{t.licenceTitle}</h2>
+      <p>{t.licence}</p>
+      <ul>{PARTS.map(([n, u, l]) => <li key={n}><a href={u}>{n}</a> ({l})</li>)}</ul>
+      <p><a href={__SOURCE_URL__}>{t.source}</a>. {t.version(__VERSION__)}</p>
+    </section>
+  );
+}
