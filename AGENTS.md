@@ -1,12 +1,23 @@
 # kunkakunka
 
-Voice notes PWA. TanStack Start (React, SPA mode), Better Auth, SQLite or Turso through libSQL, tinyasr in WebAssembly. What was decided and what is left: `docs/handoff.md` (in Spanish).
+Voice notes PWA. TanStack Start (React, SPA mode), Better Auth, SQLite or Turso through libSQL, tinyasr in WebAssembly. Why it is like this and what is not tried yet: `docs/decisions.md`.
+
+## Install it for someone
+
+Ask who will use it, and set `MODE` with what they say. Do not choose for them if it is going to a server.
+
+- Only them, on their computer: `pnpm install && pnpm build && pnpm start`, or `docker compose up -d`. No `.env`. This is `local`: no accounts, no limits.
+- They and people they choose, on a server: `private`. Everything needs signing in.
+- A public website: `demo`, and ask if anyone can make an account (`REGISTRATION=open`) or they accept each person (`closed`).
+
+`docs/install.md` has the steps and what each one needs; `.env.example`, every setting. Never publish a `local` copy: it has no password. Check it with `/api/health`, which also says the mode. With accounts, the first sign-in link is in the log if there is no `SMTP_URL`.
 
 ## Map
 
 - `src/engine/`: the transcription, without interface. `engine.worker.ts` decodes, resamples, transcribes and compresses in chunks; `tinyasr.ts` is the C API and its threads; `jobs.ts`, the queue the screens use. `live.ts` and `live.worker.ts`: the draft while recording (on by default, off in Settings). `assets.ts` keeps the model and reads back what it wrote; `model.ts` downloads it on demand.
 - `src/lib/`: the device. `store.ts` (the notes: a TanStack DB collection over IndexedDB), `sync.ts`, `recorder.ts`, `account.ts`, `query.ts`, `keys.ts` (shortcuts), `incoming.ts` (shared files and double click), `install.ts`.
-- `src/lib/demo.ts`, `src/server/limits.ts`: the demo without an account. `src/server/access.ts`, `/admin`: the closed beta. Access is given by email only; the public form must answer the same to everyone.
+- The ways of using it: `src/server/env.ts` decides (`MODE`, `REGISTRATION`), `src/server/http.ts` protects a copy without accounts (`checkLocal`), `src/lib/mode.ts` and `src/ui/useKind.ts` tell the screens. In `local` everything belongs to a user called `local`. `src/lib/demo.ts`, `src/server/limits.ts`: the limits of the demo. `src/server/access.ts`, `/admin`: who can come in. Access is given by email only; the public form must answer the same to everyone.
+- `src/lib/thanks.ts`: sharing, and the one time it asks for a star. The address of the project is `repository` in `package.json`, and nowhere else in the code.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.
 - `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
@@ -44,4 +55,4 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 
 ## Check
 
-`pnpm build && pnpm check && pnpm test && pnpm e2e`. The e2e tests use the build. With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.
+`pnpm build && pnpm check && pnpm test && pnpm e2e`. The e2e tests use the build, and start one server for each mode (`E2E_PORT` moves them). With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.

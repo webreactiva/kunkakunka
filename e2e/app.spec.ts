@@ -365,6 +365,7 @@ test("the demo transcribes three times a day, and exports", async ({ page, reque
     }
     await transcribe(page);
     await expect(page.locator(".sync")).toContainText(`${left} of 3`);
+    if (left === 1) await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   }
   await page.locator("summary").click();
   // It would delete the text without being able to make it again
@@ -397,7 +398,7 @@ test("the demo keeps an audio of more than 15 minutes, but does not transcribe i
 });
 
 test("the demo stops a recording at the limit, and keeps it", async ({ page }) => {
-  await page.route("/api/config", (r) => r.fulfill({ json: { ai: false, maxAudioBytes: 1e8, admin: false, demo: { minutes: 0.05, perDay: 3, left: 3 } } }));
+  await page.route("/api/config", (r) => r.fulfill({ json: { mode: "demo", open: false, ai: false, admin: false, demo: { minutes: 0.05, perDay: 3, left: 3 } } }));
   await page.goto("/");
   await expect(page.getByText("up to 0.05 minutes")).toBeVisible();
   await page.getByRole("button", { name: "Record" }).click();
@@ -444,12 +445,12 @@ test.describe("languages", () => {
   test("starts in English, whatever the browser speaks, and remembers Spanish once chosen", async ({ page }) => {
     await page.goto("/settings");
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await page.getByRole("button", { name: "Español" }).click();
+    await page.getByLabel("Language of the app").first().selectOption("es");
     await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-    await page.getByLabel("Idioma de la aplicación").selectOption("en");
+    await page.getByRole("main").getByLabel("Idioma de la aplicación").selectOption("en");
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 });

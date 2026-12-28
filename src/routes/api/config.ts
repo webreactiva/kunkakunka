@@ -9,7 +9,7 @@ export const Route = createFileRoute("/api/config")({
     middleware: [errors],
     handlers: {
       GET: async ({ request }) => json({
-        ai: !!env.ai.key, maxAudioBytes: env.maxAudioBytes, demo: await demoLeft(clientIp(request)), admin: !!(await who(request))?.admin,
+        mode: env.mode, open: env.open, ai: !!env.ai.key, demo: await demoLeft(clientIp(request)), admin: !!(await who(request))?.admin,
       } satisfies Config),
     },
   },

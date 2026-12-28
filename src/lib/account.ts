@@ -1,6 +1,7 @@
 import { createAuthClient } from "better-auth/client";
 import { magicLinkClient } from "better-auth/client/plugins";
 import { locale } from "../i18n/index.ts";
+import { kind } from "./mode.ts";
 import { call, codeOf, NetError } from "./net.ts";
 import { forget, kv, notes, user } from "./store.ts";
 import { client as queries } from "./query.ts";
@@ -29,6 +30,7 @@ export async function signInWith(link: string) {
 
 /** Asks the server who we are. Offline, the last answer holds. */
 export async function refreshUser() {
+  if (kind.get()?.mode === "local") return;
   let s;
   try { s = check(await guard(client.getSession())); } catch (e) { if (codeOf(e) === "network") return; throw e; }
   const u = s.data?.user;

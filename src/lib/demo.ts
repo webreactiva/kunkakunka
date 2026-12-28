@@ -2,7 +2,7 @@
 import { createAtom } from "@tanstack/react-store";
 import type { Demo } from "../../shared/api.ts";
 import { call, codeOf } from "./net.ts";
-import { user } from "./store.ts";
+import { inDemo } from "./mode.ts";
 
 const KEY = "demo", today = () => new Date().toISOString().slice(0, 10);
 function kept(): Demo {
@@ -19,13 +19,13 @@ export function learnDemo(d: Demo) {
   const old = kept();
   keep({ ...d, left: d.perDay === old.perDay ? Math.min(d.left, old.left) : d.left });
 }
-export const maxSeconds = () => (user.get() ? 0 : demo.get().minutes * 60);
-export const demoSpent = () => { const d = kept(); return !user.get() && d.perDay > 0 && !d.left; };
+export const maxSeconds = () => (inDemo() ? demo.get().minutes * 60 : 0);
+export const demoSpent = () => { const d = kept(); return inDemo() && d.perDay > 0 && !d.left; };
 
 /** Counts one transcription. False if there are none left today. */
 export async function takeDemo(): Promise<boolean> {
   const d = kept();
-  if (user.get() || !d.perDay) return true;
+  if (!inDemo() || !d.perDay) return true;
   if (!d.left) { keep(d); return false; }
   if (navigator.onLine) try {
     const { body } = await call<Demo>("/api/demo", { method: "POST" });

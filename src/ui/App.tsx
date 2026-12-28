@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useBlocker, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { InfoBox, Settings2 } from "pixelarticons/react";
+import { ChevronDown, InfoBox, Settings2 } from "pixelarticons/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { jobs, processNew } from "../engine/jobs.ts";
 import { errorText, LOCALES, messages, setLocale, useI18n, type Locale } from "../i18n/index.ts";
 import { refreshUser } from "../lib/account.ts";
+import { client } from "../lib/query.ts";
 import { registerWorker } from "../lib/pwa.ts";
 import { receive } from "../lib/incoming.ts";
 import { recorder, recoverRecordings } from "../lib/recorder.ts";
@@ -17,6 +18,10 @@ import { LiveText } from "./LiveText.tsx";
 import { Splash } from "./Splash.tsx";
 import { NoteList } from "./NoteList.tsx";
 import { SyncStatus } from "./SyncStatus.tsx";
+import { Logo } from "./Logo.tsx";
+import { SignIn } from "./SignIn.tsx";
+import { Thanks } from "./Support.tsx";
+import { useKind } from "./useKind.ts";
 
 const Devtools = import.meta.env.DEV ? lazy(() => import("./Devtools.tsx")) : null;
 
@@ -27,7 +32,8 @@ async function start() {
   registerWorker();
   await load();
   syncAfterChanges();
-  void refreshUser().catch(() => {});
+  // First, how this copy is used
+  void client.fetchQuery(configQuery).catch(() => {}).then(refreshUser).catch(() => {});
   const lost = await recoverRecordings();
   if (lost.length) { toast(messages().recovered); for (const id of lost) await processNew(id); }
 }
@@ -36,7 +42,7 @@ export function App() {
   const { t, locale } = useI18n(), ready = useSelector(loaded), path = useRouterState({ select: (s) => s.location.pathname });
   const live = useSelector(recorder, (r) => r.phase !== "off"), working = useSelector(jobs, (all) => [...all.values()].some((j) => j.phase !== "error"));
   const navigate = useNavigate(), [over, setOver] = useState(false);
-  useQuery(configQuery);
+  const asked = useQuery({ ...configQuery, enabled: ready }), k = useKind();
   useEffect(() => { void start(); }, []);
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   // Moving around the app is fine; closing it would cut the recording or the transcription
@@ -55,9 +61,33 @@ export function App() {
 
   const last = useRef(open);
   last.current = open;
-  useEffect(() => { if (ready) void receive((f) => last.current(f)); }, [ready]);
+  useEffect(() => { if (ready && !k.locked) void receive((f) => last.current(f)); }, [ready, k.locked]);
 
-  if (!ready) return <Splash />;
+  // The first time it waits to know how this copy is used; offline there is nobody to ask
+  if (!ready || (!k.known && asked.fetchStatus === "fetching")) return <Splash />;
+  const brand = (
+    <header className="brand">
+      <Link to="/" className="name"><Logo /><span>kunkakunka</span></Link>
+      <nav>
+        <label className="lang">
+          <select aria-label={t.language} value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
+            {(Object.keys(LOCALES) as Locale[]).map((l) => <option key={l} value={l} lang={l} aria-label={LOCALES[l].name}>{l.toUpperCase()}</option>)}
+          </select>
+          <ChevronDown />
+        </label>
+        {!k.locked && <Link to="/settings" aria-label={t.settings} title={t.settings}><Settings2 /></Link>}
+        <Link to="/about" aria-label={t.about} title={t.about}><InfoBox /></Link>
+      </nav>
+    </header>
+  );
+  // Nothing works without signing in
+  if (k.locked) return (
+    <div className="locked">
+      {brand}
+      <main id="main" tabIndex={-1}>{path === "/about" || path === "/signin" ? <Outlet /> : <SignIn />}</main>
+      <Toasts />
+    </div>
+  );
   return (
     <div
       className={`app${path === "/" ? " home" : ""}${live ? " busy" : ""}`}
@@ -67,14 +97,7 @@ export function App() {
     >
       <a className="skip" href="#main">{t.skip}</a>
       <aside>
-        <header className="brand">
-          <Link to="/" className="name">kunkakunka</Link>
-          <nav>
-            {(Object.keys(LOCALES) as Locale[]).filter((l) => l !== locale).map((l) => <button key={l} lang={l} onClick={() => setLocale(l)}>{LOCALES[l].name}</button>)}
-            <Link to="/settings" aria-label={t.settings} title={t.settings}><Settings2 /></Link>
-            <Link to="/about" aria-label={t.about} title={t.about}><InfoBox /></Link>
-          </nav>
-        </header>
+        {brand}
         <NoteList />
         <SyncStatus />
         <LiveText />
@@ -82,6 +105,7 @@ export function App() {
       </aside>
       <main id="main" tabIndex={-1}><Outlet /></main>
       {over && <div className="drop">{t.dropHere}</div>}
+      <Thanks />
       <Toasts />
       {Devtools && <Suspense><Devtools /></Suspense>}
     </div>

@@ -4,6 +4,7 @@ import { debounce } from "@tanstack/react-pacer";
 import { queryOptions } from "@tanstack/react-query";
 import { messages } from "../i18n/index.ts";
 import { learnDemo } from "./demo.ts";
+import { learnKind, LOCAL } from "./mode.ts";
 import { call, NetError } from "./net.ts";
 import { client } from "./query.ts";
 import { edit, forget, kv, localAudio, notes, save, setAudio, user, type Note, type User } from "./store.ts";
@@ -115,12 +116,28 @@ export async function adopt(u: User) {
   for (const n of notes.toArray) if (n.owner === null) await edit(n.id, { owner: u.id });
 }
 
+/** Without accounts there is one person, already in. If the server starts to have them, the notes of this device wait for someone to sign in. */
+async function settle(mode: Config["mode"]) {
+  const u = user.get();
+  if (mode === "local" && u?.id !== LOCAL) {
+    const me = { id: LOCAL, email: "" };
+    await kv.set("user", me);
+    user.set(me);
+    await adopt(me);
+  } else if (mode !== "local" && u?.id === LOCAL) {
+    await kv.delete("user");
+    await kv.delete(`cursor:${LOCAL}`);
+    user.set(null);
+    for (const n of notes.toArray) if (n.owner === LOCAL) await save({ ...n, owner: null });
+  }
+}
+
 /** Every minute, on coming back to the page or to the network, and soon after each change. Offline, it waits. */
 export const syncQuery = (u: User | null) => queryOptions({
   queryKey: ["sync", u?.id], enabled: !!u, queryFn: async () => { await sync(); return Date.now(); },
   retry: false, staleTime: 0, refetchInterval: 60_000, refetchOnWindowFocus: "always", refetchOnReconnect: "always",
 });
-export const configQuery = queryOptions({ queryKey: ["config"], queryFn: async () => { const { body } = await call<Config>("/api/config"); learnDemo(body.demo); return body; }, staleTime: 5 * 60_000 });
+export const configQuery = queryOptions({ queryKey: ["config"], queryFn: async () => { const { body } = await call<Config>("/api/config"); learnDemo(body.demo); await settle(body.mode); learnKind(body); return body; }, staleTime: 5 * 60_000 });
 
 const soon = debounce(() => void client.invalidateQueries({ queryKey: ["sync"] }), { wait: 1500 });
 export const syncAfterChanges = () => notes.subscribeChanges((changes) => { if (changes.some((c) => c.type !== "delete" && isPending(c.value))) soon(); });

@@ -11,11 +11,12 @@ import { demo } from "../lib/demo.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
 import { useSelector } from "@tanstack/react-store";
 import { KEYS } from "../lib/keys.ts";
-import { edit, localAudio, notes, remove, user, type Note } from "../lib/store.ts";
+import { edit, localAudio, notes, remove, type Note } from "../lib/store.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
 import { MODEL_MB } from "../engine/model.ts";
+import { useKind } from "./useKind.ts";
 import { useModel } from "./Model.tsx";
 import { FindBar } from "./FindBar.tsx";
 import { Player, type PlayerHandle } from "./Player.tsx";
@@ -168,8 +169,8 @@ function DeleteButton({ n, onDone }: { n: Note; onDone: () => void }) {
 }
 /** What the demo lets do with this note. With an account there are no limits. */
 function useLimits(n: Note) {
-  const u = useSelector(user), d = useSelector(demo);
-  return { ...d, demo: !u, long: !u && d.minutes > 0 && n.duration > d.minutes * 60 + 5, spent: !u && d.perDay > 0 && !d.left };
+  const { demo: on, open } = useKind(), d = useSelector(demo);
+  return { ...d, demo: on, open, long: on && d.minutes > 0 && n.duration > d.minutes * 60 + 5, spent: on && d.perDay > 0 && !d.left };
 }
 function Again({ n }: { n: Note }) {
   const { t } = useI18n(), d = useLimits(n);
@@ -180,7 +181,7 @@ function Again({ n }: { n: Note }) {
 
 function Ask({ n }: { n: Note }) {
   const { t } = useI18n(), [lang, setLang] = useState<SpeechLang | "auto">("auto"), have = useModel(), d = useLimits(n);
-  if (d.long || d.spent) return <div className="notice"><Lock /><p><strong>{d.long ? t.demoLong(d.minutes) : t.demoSpent(d.perDay)}</strong> {d.long ? t.demoLongWhy : t.demoSpentWhy} <Link to="/signin">{t.askAccess}</Link></p></div>;
+  if (d.long || d.spent) return <div className="notice"><Lock /><p><strong>{d.long ? t.demoLong(d.minutes) : t.demoSpent(d.perDay)}</strong> {d.long ? t.demoLongWhy : t.demoSpentWhy} <Link to="/signin">{d.open ? t.signIn : t.askAccess}</Link></p></div>;
   return (
     <form className="ask" onSubmit={(e) => { e.preventDefault(); transcribe(n.id, lang); }}>
       <label>{t.spokenLang}

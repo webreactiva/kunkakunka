@@ -20,11 +20,17 @@ export async function mayEnter(e: string): Promise<boolean> {
   const key = e.toLowerCase();
   if (isAdmin(key) || env.allowedEmails.includes(key)) return true;
   const [r] = await (await database()).select({ status: access.status }).from(access).where(eq(access.email, key));
-  return r?.status === "in";
+  return env.open ? r?.status !== "out" : r?.status === "in";
 }
 
 const sendLink = async (to: string, lang: string, invite: boolean) =>
   void (await (await auth()).api.signInMagicLink({ body: { email: to, metadata: { locale: lang, invite } }, headers: new Headers() }));
+
+/** Someone made an account by themselves: they go on the list, so an administrator can close it. */
+export async function joined(e: string) {
+  const now = Date.now(), row = { status: "in", updatedAt: now } as const;
+  if (env.open) await (await database()).insert(access).values({ email: e.toLowerCase(), message: "", locale: "en", createdAt: now, ...row }).onConflictDoUpdate({ target: access.email, set: row });
+}
 
 /** From the public form. It answers the same to everyone, so nobody can find out who is in. */
 export async function ask({ email: to, locale: lang, message }: z.infer<typeof askRequest>, ip: string) {
@@ -32,6 +38,8 @@ export async function ask({ email: to, locale: lang, message }: z.infer<typeof a
   // Without waiting: how long an email takes would also tell
   void (async () => {
     if (await mayEnter(to)) { if ((await count("link", to)) <= 10) await sendLink(to, lang, false); return; }
+    // Nobody asks for a place in a private copy: its administrators invite
+    if (env.mode !== "demo" || env.open) return;
     const now = Date.now();
     const added = await (await database()).insert(access).values({ email: to, status: "asked", message, locale: lang, createdAt: now, updatedAt: now }).onConflictDoNothing().returning();
     if (added.length && (await count("notice", "admins")) <= 20) await sendNewRequest(env.adminEmails, to, message);

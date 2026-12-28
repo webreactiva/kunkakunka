@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CHUNK, type NoteData } from "../shared/api.ts";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`;
-process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_LIMIT = "2"; process.env.BASE_URL = "http://localhost:3000"; process.env.ADMIN_EMAILS = "Admin@example.com";
+process.env.MODE = "demo"; process.env.MAX_USER_MB = "3"; process.env.MAX_AUDIO_MB = "2"; process.env.AI_API_KEY = "x"; process.env.AI_DAILY_LIMIT = "2"; process.env.BASE_URL = "http://localhost:3000"; process.env.ADMIN_EMAILS = "Admin@example.com";
 const N = await import("../src/server/notes.ts");
 const { correct } = await import("../src/server/correct.ts");
 const { database } = await import("../src/server/db.ts");

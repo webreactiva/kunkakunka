@@ -2,11 +2,11 @@ import { betterAuth } from "better-auth";
 import { eq } from "drizzle-orm";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins/magic-link";
-import { mayEnter } from "./access.ts";
+import { isAdmin, joined, mayEnter } from "./access.ts";
 import { database } from "./db.ts";
 import { env } from "./env.ts";
 import { sendSignInLink } from "./mail.ts";
-import { deleteEverything } from "./notes.ts";
+import { adoptLocal, deleteEverything } from "./notes.ts";
 import * as schema from "./schema.ts";
 
 async function create() {
@@ -28,10 +28,17 @@ async function create() {
     disabledPaths: ["/sign-in/magic-link"],
     // Again when the link is used: access may have been closed since it was sent
     databaseHooks: {
-      user: { create: { before: async (u) => ((await mayEnter(u.email)) ? { data: u } : false) } },
+      user: { create: { before: async (u) => {
+        if (!(await mayEnter(u.email))) return false;
+        await joined(u.email);
+        return { data: u };
+      } } },
       session: { create: { before: async (s) => {
         const [u] = await (await database()).select({ email: schema.user.email }).from(schema.user).where(eq(schema.user.id, s.userId));
-        return u && (await mayEnter(u.email)) ? { data: { ...s, ipAddress: null } } : false;
+        if (!u || !(await mayEnter(u.email))) return false;
+        // What was written here before there were accounts belongs to whoever runs it
+        if (isAdmin(u.email)) await adoptLocal(s.userId);
+        return { data: { ...s, ipAddress: null } };
       } } },
     },
     plugins: [magicLink({

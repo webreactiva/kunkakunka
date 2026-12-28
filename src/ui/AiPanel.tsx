@@ -6,14 +6,14 @@ import type { CorrectRequest, CorrectResponse } from "../../shared/api.ts";
 import { applyEdits, paragraphText, validEdits, type Edit, type Paragraph } from "../../shared/transcript.ts";
 import { errorText, useI18n } from "../i18n/index.ts";
 import { call, codeOf } from "../lib/net.ts";
-import { useSelector } from "@tanstack/react-store";
-import { kv, user, type Note } from "../lib/store.ts";
+import { kv, type Note } from "../lib/store.ts";
 import { configQuery } from "../lib/sync.ts";
 import { toast } from "../lib/toast.ts";
 import { Dialog } from "./Dialog.tsx";
+import { useKind } from "./useKind.ts";
 
 export function AiPanel({ n, onChange, onUndo, onClose }: { n: Note; onChange: (p: Paragraph[]) => void; onUndo: () => void; onClose: () => void }) {
-  const { t } = useI18n(), u = useSelector(user), { data: c } = useQuery(configQuery), [off, setOff] = useState<ReadonlySet<number>>(new Set());
+  const { t } = useI18n(), { user: u, open } = useKind(), { data: c } = useQuery(configQuery), [off, setOff] = useState<ReadonlySet<number>>(new Set());
   const { data: glossary } = useQuery({ queryKey: ["glossary"], queryFn: async () => (await kv.get<string>("glossary")) ?? "", networkMode: "always", staleTime: 0 });
   // What was sent: the numbers of the paragraphs refer to it
   const [base] = useState(n.paragraphs!);
@@ -30,7 +30,7 @@ export function AiPanel({ n, onChange, onUndo, onClose }: { n: Note; onChange: (
   const chosen = found?.filter((_, i) => !off.has(i)) ?? [];
   return (
     <Dialog title={t.aiTitle} onClose={onClose}>
-      {!u ? <p>{t.aiNeedsAccount} <Link to="/signin">{t.askAccess}</Link></p>
+      {!u ? <p>{t.aiNeedsAccount} <Link to="/signin">{open ? t.signIn : t.askAccess}</Link></p>
         : c && !c.ai ? <p>{errorText("ai-off")}</p>
         : !found ? (
           <form onSubmit={(e) => { e.preventDefault(); void form.handleSubmit(); }}>

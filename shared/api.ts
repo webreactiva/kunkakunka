@@ -20,11 +20,14 @@ export interface PutNote { baseRev: number; note: NoteData }
 export interface PutAudio { id: string; mime: string; size: number }
 /** What can be done without an account. A limit of 0 is no limit. `left`: transcriptions left today. */
 export interface Demo { minutes: number; perDay: number; left: number }
-export interface Config { ai: boolean; maxAudioBytes: number; demo: Demo; admin: boolean }
+/** `local`: no accounts, for whoever is at this computer. `private`: only for those who sign in. `demo`: a taste for everyone, and accounts. */
+export type Mode = "local" | "private" | "demo";
+/** `open`: anyone can make an account. */
+export interface Config { mode: Mode; open: boolean; ai: boolean; demo: Demo; admin: boolean }
 export interface Person { email: string; status: "asked" | "in" | "out"; message: string; createdAt: number; entered: boolean }
 export interface People { people: Person[]; /** Without it, links go to the server log. */ mail: boolean }
 export interface CorrectRequest { paragraphs: string[]; lang: string | null; glossary: string }
 export interface CorrectResponse { edits: Edit[] }
 
 export const CHUNK = 512 * 1024;
-export type ApiError = "unauthorized" | "not-found" | "conflict" | "invalid" | "too-large" | "quota" | "ai-off" | "ai-limit" | "ai-failed" | "not-allowed" | "demo-limit" | "ask-limit" | "mail-failed";
+export type ApiError = "unauthorized" | "not-found" | "conflict" | "invalid" | "too-large" | "quota" | "ai-off" | "ai-limit" | "ai-failed" | "not-allowed" | "demo-limit" | "ask-limit" | "mail-failed" | "not-local";

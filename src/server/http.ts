@@ -2,6 +2,9 @@ import { createMiddleware } from "@tanstack/react-start";
 import type { ApiError } from "../../shared/api.ts";
 import { isAdmin } from "./access.ts";
 import { auth } from "./auth.ts";
+import { env } from "./env.ts";
+import { clientIp } from "./limits.ts";
+import { LOCAL, localUser } from "./notes.ts";
 
 export class HttpError extends Error {
   status: number;
@@ -19,7 +22,30 @@ export const errors = createMiddleware().server(async ({ next }) => {
     return json({ error: "server" }, 500);
   }
 });
+// This network, a private one or a VPN such as Tailscale (100.64.0.0/10)
+const NEAR = /^(local$|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|0:0:0:0$|f[cd]|fe[89ab])/i;
+const NAMED = new URL(env.baseUrl).host;
+/**
+ * Without accounts, what protects the notes is where the request comes from: a nearby address, asking for this server by a name that
+ * is its own (another website could point its name here), and from its own pages.
+ */
+export function checkLocal(request: Request) {
+  const host = request.headers.get("host") ?? new URL(request.url).host, name = host.replace(/:\d+$/, ""), origin = request.headers.get("origin"), site = request.headers.get("sec-fetch-site");
+  const own = host === NAMED || name === "localhost" || name === "[::1]" || (/^[\d.]+$/.test(name) && NEAR.test(name));
+  const mine = (!origin || origin.replace(/^https?:\/\//, "") === host) && (!site || site === "same-origin" || site === "none");
+  if (!own || !mine || !NEAR.test(clientIp(request))) throw new HttpError(403, "not-local");
+}
+/** For what only exists where there are accounts. */
+export const accounts = createMiddleware().middleware([errors]).server(async ({ next }) => {
+  if (env.mode === "local") throw new HttpError(404, "not-found");
+  return next();
+});
 export async function who(request: Request) {
+  if (env.mode === "local") {
+    checkLocal(request);
+    await localUser();
+    return { id: LOCAL, admin: false };
+  }
   const s = await (await auth()).api.getSession({ headers: request.headers });
   return s && { id: s.user.id, admin: isAdmin(s.user.email) };
 }

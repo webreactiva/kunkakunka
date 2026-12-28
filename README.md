@@ -1,88 +1,73 @@
-# kunkakunka
+<p align="center">
+  <img src="docs/images/banner.png" alt="kunkakunka" width="640">
+</p>
 
-Voice notes, transcribed on your own device. [En español](README.es.md).
+<p align="center"><strong>Voice notes, transcribed on your own device.</strong><br><a href="README.es.md">En español</a> · <a href="https://kunkakunka.cocostack.com">Try it</a> · <a href="docs/install.md">Install it</a></p>
 
-Record a note or open an audio or video file. The text is made inside the browser with [tinyasr](https://github.com/dkaraush/tinyasr): no server hears your audio to transcribe it. Correct it while you listen to each word. Without an account it is a demo: 3 transcriptions a day, up to 15 minutes each. With an account, which you ask for while it is a closed beta, there are no such limits and your notes follow you to your other devices.
+Record a note, or open an audio or video file. The text is made inside your browser: **no server hears your audio to transcribe it.** Correct it while you listen to each word, and find it again later.
 
-While you record, a draft of the text appears as you speak, once the speech model is on the device; it can be turned off in Settings. When you finish, the recording is transcribed again with more context.
+<p align="center">
+  <img src="docs/images/screens.png" alt="Three screens of the app on a phone: the list of notes, a recording with its text appearing, and a note with its player" width="820">
+</p>
 
-It is an installable PWA, works offline, and is in English, with Spanish as an option. Installed, it receives audio shared from other Android apps and opens audio files on a computer. In Safari the installed app has storage of its own: download the model there again, from Settings. It transcribes English, Spanish, Italian and Portuguese.
+- The text appears while you speak. When you finish, the recording is transcribed again with more care.
+- It works offline, and is installed like an app on phones and computers.
+- Press a word to hear it. Export to .txt or .srt.
+- It understands English, Spanish, Italian and Portuguese. The app is in English and Spanish.
+- The speech engine is [tinyasr](https://github.com/dkaraush/tinyasr), a 40 MB download. [Others can be plugged in](docs/speech-engines.md).
+- If you want, an AI looks for misheard words in the text of a note. It is off until you set it up, and you review each change.
+- No analytics, and the page cannot talk to any server but its own.
+
+## Install it
+
+You need [Node](https://nodejs.org) 22.18 or later and [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/delineas/kunkakunka.git
+cd kunkakunka
+pnpm install
+pnpm build
+pnpm start
+```
+
+Open <http://localhost:3000>. There are no accounts, no limits and nothing to configure. With Docker: `docker compose up -d`.
+
+It can also live on a server. One setting, `MODE`, says for whom:
+
+| `MODE` | For |
+|---|---|
+| `local` | You, on your computer or in your home network. No accounts, no limits. It is the default |
+| `private` | You and the people you let in. Nothing works without signing in; after that, no limits |
+| `demo` | A public website. Anyone can try it with limits, and there are accounts, open to all or only to those you accept |
+
+[`docs/install.md`](docs/install.md) explains each one, HTTPS, copies and updates. If you use a coding agent, ask it to install the project: [`AGENTS.md`](AGENTS.md) tells it how.
 
 ## What to expect
 
-You get a draft. Measured on a 4-core server CPU without GPU, in headless Chromium, with 4 threads:
+You get a draft. Measured on a 4-core server CPU without GPU, in headless Chromium:
 
-| Audio | Time | Peak memory of the tab | Different words (WER) | Stored audio |
+| Audio | Time | Peak memory of the tab | Different words | Stored audio |
 |---|---|---|---|---|
 | 74 min, two voices, Spanish, 88 MB mp3 | 243 s | 441 MB | 11.4 % | 14.7 MB |
 
-The reference is another automatic transcript, so the WER is good for comparing, not as a real error rate. In earlier tests, one clear voice gave about 5 %.
+The reference is another automatic transcript, so it is good for comparing, not as a real error rate. In earlier tests, one clear voice gave about 5 %.
 
 - It misspells names and technical terms, and not always the same way.
 - With several people it skips short sentences. It does not say who is speaking.
-- The text while recording was about one or two seconds behind the voice on that same server. A device that cannot keep up stops it, and the recording goes on.
-- **Not tested yet by us on real phones, Safari or Firefox.** Open `/diagnostics` on your device: it checks what the browser supports and measures the speed.
+- We have not measured it on real phones, nor tried Firefox. Settings > Test this device does it on yours.
 
 ## Where your things are
 
-- Without an account, your notes stay in the browser. To count the demo, the server keeps a code made from the IP address, not the address, until it counts the next day.
-- With an account, the text and a compressed copy of the audio (Opus, about 11 MB an hour) are stored in the server's database. They are not end-to-end encrypted: whoever runs the server can read them.
-- AI correction is optional. It sends the text of one note, never the audio, and only when you ask. You review each change.
-- No analytics. A content security policy keeps the page from talking to any other server.
-
-## Run it
-
-You need Node 22.18 or later and pnpm.
-
-```bash
-pnpm install
-pnpm dev
-```
-
-It opens on <http://localhost:3000>. The first time it downloads tinyasr's model (42 MB) and checks its hash. Without a mail server, sign-in links appear in the terminal.
-
-With Docker:
-
-```bash
-docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -t kunkakunka .
-```
-
-```bash
-docker run -p 3000:3000 -v kunkakunka:/data --env-file .env kunkakunka
-```
-
-Outside localhost it needs HTTPS: browsers only give the microphone and threads to secure pages. Behind a proxy, let it pass the `Cross-Origin-*` headers.
-
-### Settings
-
-Copy `.env.example` to `.env`. The ones that matter:
-
-| Variable | What it is |
-|---|---|
-| `BASE_URL` | The public address. The links in the emails use it |
-| `BETTER_AUTH_SECRET` | Required in production: `openssl rand -base64 32` |
-| `DATABASE_URL` | `file:./data/kunkakunka.db`, or `libsql://…` to use Turso, with `DATABASE_AUTH_TOKEN`. The audio is in the database too, so nothing else changes. Changing the address does not move existing data |
-| `SMTP_URL`, `MAIL_FROM` | To email the sign-in links |
-| `ADMIN_EMAILS` | Who lets people in, at `/admin`. **Without it nobody can come in**, unless they are in `ALLOWED_EMAILS` |
-| `ALLOWED_EMAILS` | Who can always sign in, without asking |
-| `DEMO_PER_DAY`, `DEMO_MINUTES` | Limits without an account: 3 transcriptions a day per IP address, 15 minutes each. 0 is no limit. They are counted, not enforced: the transcription runs in the visitor's browser |
-| `CLIENT_IP_HEADER` | Only with two proxies, for example `cf-connecting-ip` with Cloudflare |
-| `AI_API_KEY`, `AI_MODEL` | Turns on AI correction. OpenRouter and GPT Luna by default; any OpenAI-compatible API works |
-
-### Come in for the first time
-
-Put your address in `ADMIN_EMAILS`, open `/signin` and write it. The link arrives by email, or in the server log if there is no `SMTP_URL`. Then, in Settings, "Manage access" shows who has asked and lets you invite others.
+- The notes are in your browser, and on the server you or someone else has installed: the text and a compressed copy of the audio. They are not end-to-end encrypted, so whoever runs the server can read them.
+- In a demo without an account, they stay in the browser. To count the transcriptions, the server keeps a code made from the IP address, not the address, until the next day.
+- AI correction sends the text of one note, never the audio, and only when you ask.
 
 ## Contribute
 
-```bash
-pnpm build && pnpm check && pnpm test && pnpm e2e
-```
-
-[`AGENTS.md`](AGENTS.md) says where everything is. A new interface language is one file in `src/i18n/`.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how, [`AGENTS.md`](AGENTS.md) where everything is and [`docs/decisions.md`](docs/decisions.md) why it is like this. If it is useful to you, a star helps others find it.
 
 ## Licence
 
-GPL-3.0 or later, as tinyasr and its models are. If you distribute it, or a version of it, publish its source. The page links to the exact commit it is running (`SOURCE_URL`, `SOURCE_COMMIT`).
+[GPL-3.0 or later](LICENSE), like tinyasr and its models. If you give copies to others, or publish it on a website, offer them the source code of your version. What it is made with is in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-It includes or uses: [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later), trained mostly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0); [Silero VAD](https://github.com/snakers4/silero-vad) (MIT); [Mediabunny](https://mediabunny.dev) (MPL-2.0); the [TanStack](https://tanstack.com) libraries and [Pixelarticons](https://pixelarticons.com) (MIT); Atkinson Hyperlegible Next and [Departure Mono](https://departuremono.com) (OFL-1.1). The sample is a public domain recording of John F. Kennedy.
+Made with love by Dani Primo, from [webreactiva.com](https://www.webreactiva.com).

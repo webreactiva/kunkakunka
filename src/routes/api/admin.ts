@@ -2,12 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { People } from "../../../shared/api.ts";
 import { decide, decision, people } from "../../server/access.ts";
 import { env } from "../../server/env.ts";
-import { admin, HttpError, json, readJson } from "../../server/http.ts";
+import { accounts, admin, HttpError, json, readJson } from "../../server/http.ts";
 
 const all = async () => json({ people: await people(), mail: !!env.smtpUrl } satisfies People);
 export const Route = createFileRoute("/api/admin")({
   server: {
-    middleware: [admin],
+    middleware: [accounts, admin],
     handlers: {
       GET: all,
       PUT: async ({ request }) => {

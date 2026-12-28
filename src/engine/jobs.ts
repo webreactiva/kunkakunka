@@ -5,6 +5,7 @@ import { createAtom } from "@tanstack/react-store";
 import { demoSpent, maxSeconds, takeDemo } from "../lib/demo.ts";
 import { edit, localAudio, notes, setAudio } from "../lib/store.ts";
 import { messages } from "../i18n/index.ts";
+import { transcribed } from "../lib/thanks.ts";
 import { toast } from "../lib/toast.ts";
 import { isDownloaded } from "./assets.ts";
 import { askToKeep, modelChanged } from "./model.ts";
@@ -122,7 +123,7 @@ async function start(id: string, lang: SpeechLang | "auto" | null, end: () => vo
           const local = n.local && !n.local.ready ? { ...n.local, ready: true } : n.local;
           const result = { duration: e.duration, peaks: e.peaks, local };
           if (!spoken) await edit(id, result);
-          else await edit(id, { ...result, paragraphs, lang: heard });
+          else { await edit(id, { ...result, paragraphs, lang: heard }); if (paragraphs.length) transcribed(); }
           update(id, null);
         } catch (err) { console.error(err); return fail("storage"); }
         end();

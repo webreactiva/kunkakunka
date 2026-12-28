@@ -1,50 +1,75 @@
-# kunkakunka
+<p align="center">
+  <img src="docs/images/banner.png" alt="kunkakunka" width="640">
+</p>
 
-Notas de voz que se transcriben en tu dispositivo. [In English](README.md).
+<p align="center"><strong>Notas de voz que se transcriben en tu dispositivo.</strong><br><a href="README.md">In English</a> · <a href="https://kunkakunka.cocostack.com">Pruébalo</a> · <a href="#instalarlo">Instálalo</a></p>
 
-Graba una nota o abre un audio o un vídeo. El texto se saca dentro del navegador con [tinyasr](https://github.com/dkaraush/tinyasr): ningún servidor oye tu audio para transcribirlo. Lo corriges oyendo cada palabra. Sin cuenta es una demo: 3 transcripciones al día, de hasta 15 minutos. Con cuenta, que se pide mientras está en beta cerrada, no hay esos límites y tus notas aparecen en tus otros dispositivos.
+Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu navegador: **ningún servidor oye tu audio para transcribirlo.** Lo corriges oyendo cada palabra y lo encuentras cuando lo necesites.
 
-Mientras grabas va saliendo un borrador del texto, una vez que el modelo de voz está en el dispositivo; se puede quitar en Ajustes. Al terminar, la grabación se transcribe otra vez con más contexto.
+<p align="center">
+  <img src="docs/images/screens.png" alt="Tres pantallas de la aplicación en un móvil: la lista de notas, una grabación con su texto apareciendo y una nota con su reproductor" width="820">
+</p>
 
-Es una PWA que se instala, funciona sin conexión y está en inglés, con el español como opción. Instalada, recibe audios compartidos desde otras aplicaciones de Android y abre archivos de audio en un ordenador. En Safari, la aplicación instalada tiene su propio almacenamiento: descarga allí el modelo otra vez, desde Ajustes. Transcribe español, inglés, italiano y portugués.
+- El texto aparece mientras hablas. Al terminar, la grabación se transcribe otra vez con más cuidado.
+- Funciona sin conexión y se instala como una aplicación, en el móvil y en el ordenador.
+- Pulsa una palabra para oírla. Exporta a .txt o .srt.
+- Entiende español, inglés, italiano y portugués. La aplicación está en inglés y en español.
+- El motor de voz es [tinyasr](https://github.com/dkaraush/tinyasr), una descarga de 40 MB. [Se pueden conectar otros](docs/speech-engines.md) (en inglés).
+- Si quieres, una IA busca palabras mal oídas en el texto de una nota. Está apagada hasta que la configuras, y revisas cada cambio.
+- Sin analítica, y la página no puede hablar con ningún servidor que no sea el suyo.
+
+## Instalarlo
+
+Necesitas [Node](https://nodejs.org) 22.18 o posterior y [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/delineas/kunkakunka.git
+cd kunkakunka
+pnpm install
+pnpm build
+pnpm start
+```
+
+Abre <http://localhost:3000>. No hay cuentas, ni límites, ni nada que configurar. Con Docker: `docker compose up -d`.
+
+También puede vivir en un servidor. Un ajuste, `MODE`, dice para quién:
+
+| `MODE` | Para |
+|---|---|
+| `local` | Ti, en tu ordenador o en la red de tu casa. Sin cuentas ni límites. Es el modo por defecto |
+| `private` | Ti y las personas a las que dejes entrar. Nada funciona sin identificarse; después, no hay límites |
+| `demo` | Una web pública. Cualquiera la prueba con límites, y hay cuentas, abiertas a todos (`REGISTRATION=open`) o solo a quien aceptes |
+
+Los modos con cuentas necesitan HTTPS, `BASE_URL`, `BETTER_AUTH_SECRET` y tu correo en `ADMIN_EMAILS`. Abres la página, escribes ese correo y te llega un enlace para entrar; sin `SMTP_URL`, el enlace sale en el registro del servidor. Cada ajuste está explicado en [`.env.example`](.env.example), y el proceso completo, en [`docs/install.md`](docs/install.md) (los dos en inglés). Si usas un agente de código, pídele que lo instale: [`AGENTS.md`](AGENTS.md) le dice cómo.
+
+En `local` no hay contraseña: quien pueda abrirlo puede leer tus notas. No lo pongas en una dirección pública.
 
 ## Qué puedes esperar
 
-Sale un borrador. Medido en un servidor de 4 núcleos sin GPU, en Chromium sin ventana y con 4 hilos:
+Sale un borrador. Medido en un servidor de 4 núcleos sin GPU, en Chromium sin ventana:
 
-| Audio | Tiempo | Pico de memoria de la pestaña | Palabras distintas (WER) | Audio guardado |
+| Audio | Tiempo | Pico de memoria de la pestaña | Palabras distintas | Audio guardado |
 |---|---|---|---|---|
 | 74 min, dos voces, español, mp3 de 88 MB | 243 s | 441 MB | 11,4 % | 14,7 MB |
 
-La referencia es otra transcripción automática: el WER sirve para comparar, no como tasa de error real. En pruebas anteriores, una sola voz clara daba alrededor de un 5 %.
+La referencia es otra transcripción automática: sirve para comparar, no como tasa de error real. En pruebas anteriores, una sola voz clara daba alrededor de un 5 %.
 
 - Falla en nombres y términos técnicos, y no siempre igual.
 - Cuando hablan varios se come frases cortas. No dice quién habla.
-- El texto en vivo iba uno o dos segundos por detrás de la voz en ese mismo servidor. Si un dispositivo no puede seguir el ritmo, el texto se para y la grabación continúa.
-- **Aún no lo hemos probado en móviles reales, Safari ni Firefox.** Abre `/diagnostics` en tu dispositivo: comprueba qué admite el navegador y mide la velocidad.
+- No lo hemos medido en móviles reales ni probado en Firefox. Ajustes > Probar este dispositivo lo hace en el tuyo.
 
 ## Dónde están tus cosas
 
-- Sin cuenta, tus notas se quedan en el navegador. Para contar la demo, el servidor guarda un código sacado de la IP, no la IP, hasta que cuenta el día siguiente.
-- Con cuenta, el texto y una copia comprimida del audio (Opus, unos 11 MB por hora) se guardan en la base de datos del servidor. No van cifrados de extremo a extremo: quien gestiona el servidor puede leerlos.
-- La corrección con IA es opcional. Envía el texto de una nota, nunca el audio, y solo cuando lo pides. Revisas cada cambio.
-- Sin analítica. Una política de seguridad impide que la página hable con ningún otro servidor.
+- Las notas están en tu navegador y en el servidor que tú, u otra persona, haya instalado: el texto y una copia comprimida del audio. No van cifradas de extremo a extremo, así que quien gestiona el servidor puede leerlas.
+- En una demo sin cuenta, se quedan en el navegador. Para contar las transcripciones, el servidor guarda un código sacado de la IP, no la IP, hasta el día siguiente.
+- La corrección con IA envía el texto de una nota, nunca el audio, y solo cuando lo pides.
 
-## Ponerlo en marcha
+## Contribuir
 
-Necesitas Node 22.18 o posterior y pnpm.
-
-```bash
-pnpm install
-pnpm dev
-```
-
-Se abre en <http://localhost:3000>. La primera vez baja el modelo de tinyasr (42 MB) y comprueba su hash. Sin servidor de correo, los enlaces de acceso salen en la terminal.
-
-Para entrar la primera vez, pon tu correo en `ADMIN_EMAILS`, abre `/signin` y escríbelo: te llega el enlace. En Ajustes, «Gestionar el acceso» enseña quién lo ha pedido y deja invitar a otros.
-
-Docker, los ajustes y cómo contribuir están en el [README en inglés](README.md#run-it), y cada variable, en [`.env.example`](.env.example). Para usar Turso basta con cambiar `DATABASE_URL` por `libsql://…` y poner `DATABASE_AUTH_TOKEN`; los datos que ya tengas no se mueven solos.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) dice cómo (puedes escribir en español), [`AGENTS.md`](AGENTS.md) dónde está cada cosa y [`docs/decisions.md`](docs/decisions.md) por qué es así. Si te sirve, una estrella ayuda a que otros lo encuentren.
 
 ## Licencia
 
-GPL-3.0 o posterior, como tinyasr y sus modelos. Los avisos de terceros están en el [README en inglés](README.md#licence).
+[GPL-3.0 o posterior](LICENSE), como tinyasr y sus modelos. Si das copias a otros, o lo publicas en una web, ofréceles el código de tu versión. Con qué está hecho: [`THIRD_PARTY.md`](THIRD_PARTY.md).
+
+Creado con amor por Dani Primo, de [webreactiva.com](https://www.webreactiva.com).

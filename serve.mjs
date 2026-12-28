@@ -15,7 +15,8 @@ const policy = csp(hashes);
 
 // Open the database now: a wrong setting must stop the start, not the first user
 const health = await app.fetch(new Request("http://localhost/api/health"));
-if (!health.ok) { console.error("The server cannot start: check DATABASE_URL and BETTER_AUTH_SECRET."); process.exit(1); }
+if (!health.ok) { console.error("The server cannot start: check MODE, DATABASE_URL and BETTER_AUTH_SECRET."); process.exit(1); }
+const { mode } = await health.json();
 
 const files = staticMiddleware({ dir: "dist/client", dotfiles: false });
 const page = () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
@@ -29,8 +30,9 @@ function clientIp(request) {
 }
 
 const server = serve({
-  port: Number(process.env.PORT ?? 3000),
-  hostname: process.env.HOST,
+  port: Number(process.env.PORT || 3000),
+  // Without accounts it only listens to this computer, unless HOST says something else
+  hostname: process.env.HOST || (mode === "local" ? "127.0.0.1" : undefined),
   async fetch(request) {
     const { pathname } = new URL(request.url);
     let res;
@@ -52,3 +54,4 @@ const server = serve({
   },
 });
 await server.ready();
+console.log(`kunkakunka, mode "${mode}": ${process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`}`);

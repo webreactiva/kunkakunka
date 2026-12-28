@@ -35,6 +35,7 @@ export async function demoLeft(ip: string): Promise<Demo> {
 }
 /** One transcription of the demo. It happens in the browser: here it is only counted. */
 export async function takeDemo(ip: string): Promise<Demo> {
+  if (env.mode !== "demo") throw new HttpError(403, "not-allowed");
   if (!perDay) return { minutes, perDay, left: 0 };
   const n = await count("demo", ip);
   if (n > perDay) throw new HttpError(429, "demo-limit");

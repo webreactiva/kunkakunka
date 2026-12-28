@@ -17,8 +17,10 @@ export default defineConfig({
   // The CSP does not let fonts come inside the CSS
   build: { assetsInlineLimit: 0 },
   define: {
+    // The project, for the star and to share it. SOURCE_URL is the code of this copy, which may have changes
+    __REPO_URL__: JSON.stringify(pkg.repository),
     __VERSION__: JSON.stringify(`${pkg.version}${commit ? ` (${commit.slice(0, 7)})` : ""}`),
-    __SOURCE_URL__: JSON.stringify((process.env.SOURCE_URL || "https://github.com/delineas/kunkakunka") + (commit ? `/tree/${commit}` : "")),
+    __SOURCE_URL__: JSON.stringify((process.env.SOURCE_URL || pkg.repository) + (commit ? `/tree/${commit}` : "")),
   },
   plugins: [tanstackStart({ spa: { enabled: true } }), react()],
 });

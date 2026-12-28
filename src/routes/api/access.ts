@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ask, askRequest } from "../../server/access.ts";
-import { errors, HttpError, json, readJson } from "../../server/http.ts";
+import { accounts, HttpError, json, readJson } from "../../server/http.ts";
 import { clientIp } from "../../server/limits.ts";
 
 export const Route = createFileRoute("/api/access")({
   server: {
-    middleware: [errors],
+    middleware: [accounts],
     handlers: {
       POST: async ({ request }) => {
         const body = askRequest.safeParse(await readJson(request, 10_000));

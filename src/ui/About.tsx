@@ -1,4 +1,7 @@
+import { Heart } from "pixelarticons/react";
 import { useI18n } from "../i18n/index.ts";
+import { Support } from "./Support.tsx";
+import { useKind } from "./useKind.ts";
 import { Back } from "./NotePage.tsx";
 
 const PARTS = [
@@ -13,15 +16,17 @@ const PARTS = [
 ] as const;
 
 export function About() {
-  const { t } = useI18n();
+  const { t } = useI18n(), { mode } = useKind();
   return (
     <section className="page">
       <Back />
+      <p className="made"><Heart />{t.madeBy} <a href="https://www.webreactiva.com" target="_blank" rel="noreferrer">webreactiva.com</a></p>
       <h1>{t.tagline}</h1>
+      <Support />
       <h2>{t.limitsTitle}</h2>
       <ul>{t.limits.map((l) => <li key={l}>{l}</li>)}</ul>
       <h2>{t.whereTitle}</h2>
-      <ul>{t.where.map((l) => <li key={l}>{l}</li>)}</ul>
+      <ul>{[t.where[0], ...(mode === "local" ? [t.whereLocal] : [t.whereAccount]), ...t.where.slice(1), ...(mode === "demo" ? [t.whereDemo] : [])].map((l) => <li key={l}>{l}</li>)}</ul>
       <h2>{t.licenceTitle}</h2>
       <p>{t.licence}</p>
       <ul>{PARTS.map(([n, u, l]) => <li key={n}><a href={u}>{n}</a> ({l})</li>)}</ul>

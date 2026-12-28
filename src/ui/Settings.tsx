@@ -6,15 +6,15 @@ import { errorText, LOCALES, setLocale, useI18n, type Locale } from "../i18n/ind
 import { clearDevice, deleteAccount, pendingCount, signOut } from "../lib/account.ts";
 import { codeOf } from "../lib/net.ts";
 import { useSelector } from "@tanstack/react-store";
-import { user } from "../lib/store.ts";
 import { configQuery, sync } from "../lib/sync.ts";
 import { toast } from "../lib/toast.ts";
 import { InstallApp } from "./Install.tsx";
 import { GetModel, useModel } from "./Model.tsx";
+import { useKind } from "./useKind.ts";
 import { Back } from "./NotePage.tsx";
 
 export function Settings() {
-  const { t, locale } = useI18n(), u = useSelector(user), have = useModel(), text = useSelector(liveWanted), { data: config } = useQuery(configQuery);
+  const { t, locale } = useI18n(), { mode, open, user: u } = useKind(), have = useModel(), text = useSelector(liveWanted), { data: config } = useQuery(configQuery);
   const space = useQuery({ queryKey: ["space"], queryFn: async () => (await navigator.storage?.estimate())?.usage ?? 0, networkMode: "always", staleTime: 0 });
   const act = useMutation({
     networkMode: "always",
@@ -41,9 +41,9 @@ export function Settings() {
 
       <InstallApp title />
 
-      <h2>{t.account}</h2>
-      {u ? (
+      {mode === "local" ? <><h2>{t.account}</h2><p>{t.localWhy}</p></> : u ? (
         <>
+          <h2>{t.account}</h2>
           <p>{t.signedInAs(u.email)}</p>
           {config?.admin && <p><Link className="button" to="/admin">{t.adminTitle}</Link></p>}
           <p className="hint">{t.signOutNote}</p>
@@ -56,7 +56,7 @@ export function Settings() {
             <button className="danger" disabled={busy} onClick={() => { if (confirm(t.deleteAccountAsk)) void run(deleteAccount, t.accountDeleted); }}>{t.deleteAccount}</button>
           </div>
         </>
-      ) : <><p>{t.accessWhy}</p><p><Link className="button" to="/signin">{t.askAccess}</Link></p></>}
+      ) : <><h2>{t.account}</h2><p>{open ? t.openWhy : t.accessWhy}</p><p><Link className="button" to="/signin">{open ? t.signIn : t.askAccess}</Link></p></>}
 
       <h2>{t.storage}</h2>
       {used !== undefined && <p>{t.storageUsed((used / 1e6).toLocaleString(locale, { maximumFractionDigits: 0 }))}</p>}

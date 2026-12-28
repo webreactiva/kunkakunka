@@ -1,10 +1,10 @@
-import { and, asc, eq, gt, inArray, isNull, lt, max, ne, sql, sum } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, max, ne, notInArray, sql, sum } from "drizzle-orm";
 import { CHUNK, type AudioRef, type NoteData, type PutAudio, type PutNote, type SyncedNote, type SyncPage } from "../../shared/api.ts";
 import type { Paragraph } from "../../shared/transcript.ts";
 import { database, type Db } from "./db.ts";
 import { env } from "./env.ts";
 import { HttpError } from "./http.ts";
-import { aiUse, audio, audioChunk, note } from "./schema.ts";
+import { aiUse, audio, audioChunk, note, user } from "./schema.ts";
 
 const PAGE = 20;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -175,6 +175,30 @@ export async function readAudio(userId: string, id: string, range: string | null
     },
   });
   return new Response(body, { status, headers });
+}
+
+/** The one person of a copy without accounts. */
+export const LOCAL = "local";
+let local: Promise<unknown> | undefined;
+export const localUser = () => (local ??= (async () => {
+  const now = new Date();
+  await (await database()).insert(user).values({ id: LOCAL, name: "", email: "local@localhost", createdAt: now, updatedAt: now }).onConflictDoNothing();
+})().catch((e) => { local = undefined; throw e; }));
+
+/** A copy that starts to have accounts: the notes it had go to `userId`, after the ones they already have. */
+export async function adoptLocal(userId: string) {
+  const db = await database();
+  await db.transaction(async (tx) => {
+    const [first] = await tx.select({ id: note.id }).from(note).where(eq(note.userId, LOCAL)).limit(1);
+    if (!first) return;
+    const last = (await nextRev(tx, userId)) - 1, theirs = tx.select({ id: note.id }).from(note).where(eq(note.userId, userId));
+    const moving = (await tx.select({ id: note.id }).from(note).where(and(eq(note.userId, LOCAL), notInArray(note.id, theirs)))).map((n) => n.id);
+    for (let i = 0; i < moving.length; i += 500) {
+      const ids = moving.slice(i, i + 500);
+      await tx.update(note).set({ userId, rev: sql`${note.rev} + ${last}` }).where(and(eq(note.userId, LOCAL), inArray(note.id, ids)));
+      await tx.update(audio).set({ userId }).where(and(eq(audio.userId, LOCAL), inArray(audio.noteId, ids)));
+    }
+  });
 }
 
 /** Explicit, so it does not depend on the server enforcing foreign keys. */

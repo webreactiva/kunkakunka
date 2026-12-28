@@ -6,6 +6,7 @@ import { day } from "../lib/format.ts";
 import { call, codeOf } from "../lib/net.ts";
 import { client } from "../lib/query.ts";
 import { toast } from "../lib/toast.ts";
+import { useKind } from "./useKind.ts";
 import { Back } from "./NotePage.tsx";
 
 interface Order { email: string; do: "invite" | "close" | "forget"; locale?: Locale }
@@ -13,7 +14,7 @@ const KEY = ["admin"];
 
 /** The closed beta: who asks, who is in. The way in is always an email. */
 export function Admin() {
-  const { t, locale } = useI18n(), list = useQuery({ queryKey: KEY, queryFn: async () => (await call<People>("/api/admin")).body, staleTime: 0 });
+  const { t, locale } = useI18n(), { mode, open } = useKind(), list = useQuery({ queryKey: KEY, queryFn: async () => (await call<People>("/api/admin")).body, staleTime: 0 });
   const act = useMutation({
     networkMode: "always",
     mutationFn: async (json: Order) => (await call<People>("/api/admin", { method: "PUT", json })).body,
@@ -56,7 +57,7 @@ export function Admin() {
             )} />
             <button className="main" disabled={busy}>{t.giveAccess}</button>
           </form>
-          {group(t.asked, "asked", t.nobodyAsked, (p) => <>
+          {group(t.asked, "asked", mode === "demo" && !open ? t.nobodyAsked : null, (p) => <>
             <button disabled={busy} onClick={() => run(p.email, "invite")}>{t.giveAccess}</button>
             <button disabled={busy} className="danger" onClick={() => run(p.email, "forget")}>{t.deleteRequest}</button>
           </>)}

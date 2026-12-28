@@ -1,0 +1,12 @@
+# docker compose up -d
+# As it is: for yourself, on this computer, without accounts. For the other ways of using it, see docs/install.md
+services:
+  kunkakunka:
+    build: .
+    restart: unless-stopped
+    # 127.0.0.1: only this computer can open it. Without accounts, leave it like this
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["kunkakunka:/data"]
+    env_file: [{ path: .env, required: false }]
+volumes:
+  kunkakunka:

@@ -1,0 +1,42 @@
+# Why it is like this
+
+What was decided, what was measured and what is still open.
+
+## Decisions
+
+- **The transcription runs in the browser, always.** It is the point of the project. A content security policy and two tests keep the promise.
+- **The notes are first on the device** (IndexedDB) and then on the server. Everything works offline and is saved when the connection comes back.
+- **If a note changes on two devices, nothing is lost:** the one on the server stays, and the other is kept as a copy.
+- **The audio is inside the database**, in pieces of 512 kB. There is one file to copy, and Turso works without another store. With many users, an object store would be cheaper.
+- **Three ways of using it** (`MODE`), and the safe one if nobody chooses: a copy with a public address and no `MODE` asks everyone to sign in.
+- **Without accounts there is still a user**, called `local`. The rest of the code does not know the difference.
+- **There are no passwords.** A link by email, which can also be pasted: on an iPhone, an installed app does not share its session with Safari, where the link opens.
+- **The form for asking to come in answers the same to everyone**, so nobody can find out who has an account.
+- **The limit of the demo is a soft one.** The server only counts, with a code made from the IP address that changes each day. People behind the same address share it. Offline, the device counts.
+- **The text while recording is a draft.** When the recording ends, it is transcribed again with more context. If the device is 15 s behind, the text stops and the recording goes on.
+- **The AI returns loose changes**, not the whole text: it is cheaper, each one is reviewed, and the words keep their times.
+- **The shortcuts always have a modifier key**, so they do not clash with screen readers or voice control.
+- **TanStack DB is a release candidate** (1.0.0-rc). It is only in `src/lib/store.ts`.
+- **No analytics.**
+
+## Measured
+
+A container with 4 cores and no GPU, headless Chromium, tinyasr `39021c5`.
+
+| Test | Result |
+|---|---|
+| 74 min, 4 threads, `beam` 4, transcribing and compressing | 243 s, peak of 441 MB, 11.4 % of different words |
+| The first 5 minutes: 4 threads with `beam` 4 / `beam` 1 / one thread with `beam` 4 | 15.7 / 15.1 / 32.1 s |
+| Opening a note of 10,564 words | 0.3 s |
+| AI on 2,605 words (`~openai/gpt-luna-latest`) | 16 s, 41 valid changes. How much it improves the text was not measured |
+
+The reference of the 74 minutes is another automatic transcript.
+
+## Not tried yet
+
+- **Speed and memory on real phones.** The live text has been seen working on an iPhone. Nobody has measured a one-hour recording there. `/diagnostics` makes the report.
+- Firefox, sharing from Android and opening files from a computer with the installed app.
+- Going through the whole app with a screen reader.
+- Many users on one server.
+
+@@AUDIO@@

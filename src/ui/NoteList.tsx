@@ -15,6 +15,7 @@ import { KEYS } from "../lib/keys.ts";
 import { notes, user, type Note } from "../lib/store.ts";
 import { GetModel } from "./Model.tsx";
 import { InstallApp } from "./Install.tsx";
+import { useKind } from "./useKind.ts";
 import { Wave, waveCols } from "./Wave.tsx";
 
 export const noteTitle = (n: Note, untitled: string) => {
@@ -34,7 +35,7 @@ const root = getRouteApi("__root__");
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function NoteList() {
-  const { t } = useI18n(), list = useNotes(), aria = useFormatForAria(), u = useSelector(user), d = useSelector(demo);
+  const { t } = useI18n(), list = useNotes(), aria = useFormatForAria(), k = useKind(), d = useSelector(demo);
   // The search is in the address: it survives a reload, and opening a note and coming back
   const { q = "" } = root.useSearch(), navigate = useNavigate(), [typed, setTyped] = useState(q), box = useRef<HTMLInputElement>(null);
   const look = useDebouncedCallback((v: string) => void navigate({ to: ".", search: (s) => ({ ...s, q: v || undefined }), replace: true }), { wait: 150 });
@@ -44,7 +45,7 @@ export function NoteList() {
     return w ? list.filter((n) => plain(`${n.title} ${n.paragraphs ? plainText(n.paragraphs) : ""}`).includes(w)) : list;
   }, [list, q]);
 
-  if (!list.length) return <div className="empty"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p>{!u && (d.perDay > 0 || d.minutes > 0) && <p>{t.demoIs(d.perDay, d.minutes)}</p>}<GetModel /><InstallApp /></div>;
+  if (!list.length) return <div className="empty"><h1>{t.emptyTitle}</h1><p>{t.emptyBody}</p>{k.demo && (d.perDay > 0 || d.minutes > 0) && <p>{t.demoIs(d.perDay, d.minutes)}</p>}<GetModel /><InstallApp /></div>;
   return (
     <>
       <div className="search">
