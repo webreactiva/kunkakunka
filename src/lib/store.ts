@@ -66,7 +66,7 @@ export const notes = createCollection<Note, string>({
   onUpdate: async ({ transaction: { mutations } }) => { for (const { modified: value } of mutations) { await put(value); confirmed({ type: "update", value }); } },
   onDelete: async ({ transaction: { mutations } }) => {
     const d = await db();
-    for (const { key } of mutations) { await d.delete("notes", key); await d.delete("audio", key); channel?.postMessage(key); confirmed({ type: "delete", key }); }
+    for (const { key } of mutations) { await d.delete("notes", key); await d.delete("audio", key); await d.delete("audio", playing(key)); channel?.postMessage(key); confirmed({ type: "delete", key }); }
   },
 });
 
@@ -94,6 +94,7 @@ export async function remove(id: string) {
   if (!n) return;
   if (n.owner && n.rev) {
     await (await db()).delete("audio", id);
+    await (await db()).delete("audio", playing(id));
     await edit(id, { deleted: true, paragraphs: null, local: null });
   } else await forget(id);
 }
@@ -108,6 +109,8 @@ export async function createNote(blob: Blob, title: string, createdAt = Date.now
   navigator.storage?.persist?.().catch(() => {});
   return id;
 }
+/** Where the copy for the player is, if this browser needs one of its own. */
+export const playing = (id: string) => `${id}:play`;
 export const localAudio = async (id: string) => (await db()).get("audio", id);
 export async function setAudio(id: string, blob: Blob) { await (await db()).put("audio", blob, id); }
 

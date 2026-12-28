@@ -2,7 +2,7 @@
 import { keepAwake } from "./awake.ts";
 import { createAtom } from "@tanstack/react-store";
 import { createNote, db } from "./store.ts";
-import { soundFor } from "./session.ts";
+import { isApple, soundFor } from "./session.ts";
 import mic from "../engine/mic.worklet.ts?worker&url";
 
 export interface RecorderState { phase: "off" | "starting" | "on" | "paused"; seconds: number; /** Loudness of the last moments, in decibels: 0 is the most there can be. */ levels: number[] }
@@ -34,7 +34,8 @@ export async function startRecording(onCut: () => void, max = 0, hear?: Promise<
     throw new Error((e as DOMException).name === "NotFoundError" ? "micMissing" : "micDenied");
   }
   const id = `${Date.now()}`, startedAt = Date.now(), d = await db();
-  const mimeType = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
+  // Safari has learnt to record WebM, but it does not always play it
+  const mimeType = (isApple() ? ["audio/mp4", ...MIMES] : MIMES).find((m) => MediaRecorder.isTypeSupported(m));
   const rec = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48_000 });
   let i = 0, writes = Promise.resolve<unknown>(undefined);
   const chunks: Blob[] = [];

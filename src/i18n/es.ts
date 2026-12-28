@@ -64,6 +64,9 @@ export const es: Messages = {
   heardLang: (l) => `Idioma: ${l}`,
   noSpeech: "No se ha encontrado voz en este audio.",
   audioElsewhere: "El audio de esta nota aún no ha llegado al servidor. Sigue en el dispositivo que la grabó.",
+  makingAudio: "Preparando el audio para este navegador. Solo la primera vez",
+  soundTitle: "¿Se oye?", soundWhy: "Sube el volumen y pulsa cada uno. Todos dicen la misma frase. Después di si lo has oído: sale en el informe.",
+  soundYes: "Lo oigo", soundNo: "No lo oigo", soundMake: "Preparar los sonidos",
   cannotPlay: "Este navegador no puede reproducir el audio de esta nota. El texto y el archivo están a salvo: puedes descargar el audio.",
   errors: {
     format: "Este navegador no puede leer ese fichero. Prueba con mp3, m4a o wav.",

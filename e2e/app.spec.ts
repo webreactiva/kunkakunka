@@ -184,17 +184,46 @@ test("the wave moves where sound can only start within the tap, as in Safari", a
   expect(await page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)).toBe("play-and-record playback");
 });
 
-test("where WebM does not play, the audio is given as MP4", async ({ page }) => {
-  await page.addInitScript(() => {
-    const make = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (b) => make(b instanceof Blob && b.type.includes("webm") ? new Blob(["not for this browser"], { type: b.type }) : b);
-  });
+// The audios given to the player, to look at them: the page itself cannot ask for a blob
+type Spied = { given: Blob[] };
+const spy = (page: Page, broken = false) => page.addInitScript((broken) => {
+  const given: Blob[] = ((window as unknown as Spied).given = []), make = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b) => {
+    if (b instanceof Blob && /audio/.test(b.type)) given.push(b);
+    return make(broken && b instanceof Blob && b.type.includes("webm") ? new Blob(["not for this browser"], { type: b.type }) : b);
+  };
+}, broken);
+const given = (p: Page) => p.evaluate(() => (window as unknown as Spied).given.map((b) => b.type));
+/** Of the last one: a mute file also moves its clock. */
+const loudness = (p: Page) => p.evaluate(async () => {
+  const pcm = (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await (window as unknown as Spied).given.at(-1)!.arrayBuffer())).getChannelData(0);
+  return Math.sqrt(pcm.reduce((s, v) => s + v * v, 0) / pcm.length);
+});
+const plays = async (p: Page) => {
+  await p.getByRole("button", { name: "Play", exact: true }).click();
+  await expect.poll(() => p.locator("audio").evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.5);
+  expect(await loudness(p)).toBeGreaterThan(0.01);
+};
+test("where the player fails with WebM, it gets the audio in another format", async ({ page }) => {
+  await spy(page, true);
   await open(page);
-  const audio = page.locator("audio");
-  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.duration), { timeout: 15_000 }).toBeGreaterThan(10);
-  await expect(page.locator(".progress")).toHaveCount(0);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.currentTime)).toBeGreaterThan(0.5);
+  await expect.poll(async () => (await given(page)).at(-1) !== "audio/webm" && (await given(page)).includes("audio/webm"), { timeout: 15_000 }).toBe(true);
+  expect((await given(page)).at(-1)).toMatch(/wav|mp4/);
+  await plays(page);
+});
+// Safari can play it mute without saying anything, so nothing can be waited for
+test("Safari never gets WebM, not even for the notes that already have it", async ({ page }) => {
+  await spy(page);
+  await open(page);
+  await expect.poll(async () => (await given(page)).at(-1), { timeout: 15_000 }).toBe("audio/webm");
+  await page.addInitScript(() => Object.defineProperty(navigator, "vendor", { value: "Apple Computer, Inc." }));
+  for (const time of ["first", "second"]) {
+    await page.reload();
+    await expect.poll(() => given(page), { timeout: 15_000 }).toHaveLength(1);
+    expect((await given(page))[0], time).toMatch(/wav|mp4/);
+    await expect(page.getByText("Preparing the audio")).toHaveCount(0);
+    await plays(page);
+  }
 });
 
 const storedType = (p: Page) => p.evaluate(() => new Promise<string>((ok) => {

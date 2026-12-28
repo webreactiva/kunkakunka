@@ -11,7 +11,8 @@ import { demo } from "../lib/demo.ts";
 import { clock, day, download, fileName } from "../lib/format.ts";
 import { useSelector } from "@tanstack/react-store";
 import { KEYS } from "../lib/keys.ts";
-import { edit, localAudio, notes, remove, type Note } from "../lib/store.ts";
+import { edit, localAudio, notes, playing, remove, setAudio, type Note } from "../lib/store.ts";
+import { playsWell } from "../lib/session.ts";
 import { toast } from "../lib/toast.ts";
 import { AiPanel } from "./AiPanel.tsx";
 import { noteTitle } from "./NoteList.tsx";
@@ -33,7 +34,7 @@ function Open({ n }: { n: Note }) {
   const { t, locale } = useI18n(), job = useSelector(jobs).get(n.id), navigate = useNavigate();
   const player = useRef<PlayerHandle>(null), [now, setNow] = useState(-1), [panel, setPanel] = useState<"find" | "ai" | null>(null);
   const history = useRef<Paragraph[][]>([]), [steps, setSteps] = useState(0);
-  const { src, fix } = useAudio(n), aria = useFormatForAria();
+  const { src, fix, making } = useAudio(n), aria = useFormatForAria();
 
   const change = useCallback((next: Paragraph[]) => {
     const cur = notes.get(n.id)?.paragraphs;
@@ -78,7 +79,8 @@ function Open({ n }: { n: Note }) {
           {n.lang && <span>{t.langs[n.lang] ?? n.lang}</span>}
           {text && <span>{t.words(text.reduce((s, p) => s + p.length, 0))}</span>}
         </p>
-        {src && <Player ref={player} src={src} onFail={() => void fix()} peaks={n.peaks} duration={n.duration} onTime={setNow} onSeek={show} />}
+        {src && <Player ref={player} src={src} onFail={fix} peaks={n.peaks} duration={n.duration} onTime={setNow} onSeek={show} />}
+        {making !== null && <label className="wide">{t.makingAudio}<progress value={making} /></label>}
         {!src && !n.local && !n.remote && <p className="hint">{t.audioElsewhere}</p>}
         {text && !(busy && job.asr) && (
           <div className="keys tools">
@@ -113,33 +115,45 @@ function Open({ n }: { n: Note }) {
   );
 }
 
-/** From this device if it is here; if not, from the account. `fix`: another try, for a browser that cannot play it as it is. */
+/**
+ * From this device if it is here; if not, from the account. Where the format is not to be trusted, a copy in another one, which is
+ * kept for the next time. `making`: how much of it is done. `fix`: the player has failed.
+ */
 function useAudio(n: Note) {
-  const [src, setSrc] = useState<string | null>(null), local = n.local && `${n.local.id}${n.local.ready}`, remote = n.remote?.id, url = useRef<string | null>(null), fixed = useRef(false);
+  const [src, setSrc] = useState<string | null>(null), [making, setMaking] = useState<number | null>(null), url = useRef<string | null>(null), tried = useRef(false);
+  const local = n.local && `${n.local.id}${n.local.ready}`, remote = n.remote?.id, mime = n.remote?.mime, turn = useRef(0);
   const show = (b: Blob) => { if (url.current) URL.revokeObjectURL(url.current); setSrc((url.current = URL.createObjectURL(b))); };
+  const original = async (): Promise<Blob> => (await localAudio(n.id)) ?? (await fetch(`/api/audio/${remote}`).then((r) => (r.ok ? r.blob() : Promise.reject<Blob>(new Error(`${r.status}`)))));
+  const another = async () => {
+    const mine = turn.current;
+    tried.current = true;
+    setMaking(0);
+    try {
+      const kept = await localAudio(playing(n.id)), b = kept ?? (await (await import("../lib/playable.ts")).toPlayable(await original(), n.duration, (p) => { if (mine === turn.current) setMaking(p); }));
+      if (!kept) await setAudio(playing(n.id), b).catch(() => {});
+      if (mine === turn.current) show(b);
+    } catch (e) {
+      console.warn("audio:", e);
+      if (mine === turn.current) toast(navigator.onLine ? messages().cannotPlay : errorText("network"));
+    } finally { if (mine === turn.current) setMaking(null); }
+  };
   useEffect(() => {
-    let on = true;
-    fixed.current = false;
+    const mine = ++turn.current;
+    tried.current = false;
     void (async () => {
       const b = local ? await localAudio(n.id) : undefined;
-      if (!on) return;
-      if (b) show(b);
-      else setSrc(remote ? `/api/audio/${remote}` : null);
+      if (mine !== turn.current) return;
+      if (!b && !remote) return setSrc(null);
+      if (!playsWell(b ? b.type : mime!)) { setSrc(null); return another(); }
+      if (b) show(b); else setSrc(`/api/audio/${remote}`);
     })();
-    return () => { on = false; if (url.current) URL.revokeObjectURL(url.current); url.current = null; };
+    return () => { turn.current++; setMaking(null); if (url.current) URL.revokeObjectURL(url.current); url.current = null; };
   }, [n.id, local, local ? null : remote]);
-  const fix = async () => {
-    // Offline, an audio of the account cannot be played and there is nothing to repair
-    if (!local && !navigator.onLine) return toast(errorText("network"));
-    if (fixed.current) return toast(messages().cannotPlay);
-    fixed.current = true;
-    try {
-      const b = local ? await localAudio(n.id) : await fetch(`/api/audio/${remote}`).then((r) => r.blob());
-      if (!b) throw new Error("no audio");
-      show(await (await import("../lib/playable.ts")).toMp4(b));
-    } catch (e) { console.warn("audio:", e); toast(messages().cannotPlay); }
+  const fix = () => {
+    if (!tried.current) return void another();
+    toast(messages().cannotPlay);
   };
-  return { src, fix };
+  return { src, fix, making };
 }
 
 function TitleField({ value, placeholder, label, onSave }: { value: string; placeholder: string; label: string; onSave: (v: string) => void }) {

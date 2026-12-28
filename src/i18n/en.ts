@@ -62,6 +62,9 @@ export const en = {
   heardLang: (l: string) => `Language: ${l}`,
   noSpeech: "No speech was found in this audio.",
   audioElsewhere: "The audio of this note has not reached the server yet. It is still on the device that recorded it.",
+  makingAudio: "Preparing the audio for this browser. Only the first time",
+  soundTitle: "Does it sound?", soundWhy: "Turn the volume up and press each one. They all say the same sentence. Then say whether you heard it: it goes in the report.",
+  soundYes: "I hear it", soundNo: "I do not hear it", soundMake: "Prepare the sounds",
   cannotPlay: "This browser cannot play the audio of this note. The text and the file are safe: you can download the audio.",
   errors: {
     format: "This browser cannot read that file. Try mp3, m4a or wav.",
