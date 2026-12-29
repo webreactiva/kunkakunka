@@ -7,11 +7,11 @@ import { database } from "./db.ts";
 import { env } from "./env.ts";
 import { HttpError } from "./http.ts";
 import { count, thisHour } from "./limits.ts";
-import { sendNewRequest } from "./mail.ts";
+import { sendNewRequest, MAIL_LOCALES } from "./mail.ts";
 import { access, session, user } from "./schema.ts";
 
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email());
-const locale = z.enum(["en", "es"]).catch("en");
+const locale = z.enum(MAIL_LOCALES).catch("en");
 export const askRequest = z.object({ email, locale, message: z.string().trim().max(1000).default("") });
 export const decision = z.object({ email, locale: locale.optional(), do: z.enum(["invite", "close", "forget"]) });
 

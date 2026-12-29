@@ -21,7 +21,7 @@ Ask who will use it, and set `MODE` with what they say. Do not choose for them i
 - `src/ui/WhoseLink.tsx`, with `unsure` in `account.ts`: a sign-in link that was not asked for in this browser never gets its notes without the person saying so. `src/lib/focus.ts`, `src/ui/Announce.tsx`: keyboard and screen readers.
 - `src/lib/thanks.ts`: sharing, and the one time it asks for a star. The address of the project is `repository` in `package.json`, and nowhere else in the code.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
-- `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in both languages.
+- `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in English, Spanish, Italian and Portuguese (as in Brazil).
 - `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
 - `serve.mjs`, `serve.config.mjs`: production server, headers and CSP. `src/sw.ts`: service worker.
 
@@ -49,7 +49,7 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 - Never hold a whole decoded audio in memory.
 - In Safari, sound only starts within the tap: create the `AudioContext` before any `await`. And the installed app has its own storage, with its own model and notes.
 - The splash is drawn three times: `src/ui/Splash.tsx`, `public/icon.svg` and `public/startup/` (`node scripts/icons.mjs`).
-- The app starts in English, whatever the browser says; people choose Spanish in the header or in settings. Text on screen goes in `src/i18n/en.ts` and `es.ts`, never in a component. Emails: `src/server/mail.ts`.
+- The app starts in English, whatever the browser says; people choose another language in the header or in settings. Text on screen goes in `src/i18n/en.ts`, `es.ts`, `it.ts` and `pt.ts`, never in a component. Emails: `src/server/mail.ts`.
 - Do not promise what was not measured. `scripts/bench.mjs` measures time and memory.
 - No built-in list of corrections and no vocabulary hints to tinyasr: tested, they do not generalise.
 - tinyasr is pinned to a commit with hashes in `shared/asr-assets.json`. To update it, change both and measure again.

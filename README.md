@@ -6,6 +6,8 @@
 
 Record a note, or open an audio or video file. The text is made inside your browser: **no server hears your audio to transcribe it.** Correct it while you listen to each word, and find it again later.
 
+> **What does the name mean?** In Quechua, *kunka* is the neck, the throat and also the voice. Quechua can repeat a noun to name many of them together: *rumi* is a stone, and *rumi-rumi*, stony ground. *Kunkakunka* is not a word we have found in a dictionary, but read that way it would be a gathering of voices.
+
 <p align="center">
   <img src="docs/images/screens.png" alt="Three screens of the app on a phone: the list of notes, a recording with its text appearing, and a note with its player" width="820">
 </p>
@@ -13,7 +15,7 @@ Record a note, or open an audio or video file. The text is made inside your brow
 - The text appears while you speak. When you finish, the recording is transcribed again with more care.
 - It works offline, and is installed like an app on phones and computers.
 - Press a word to hear it. Export to .txt or .srt.
-- It understands English, Spanish, Italian and Portuguese. The app is in English and Spanish.
+- It understands English, Spanish, Italian and Portuguese. The app itself is in the same four.
 - The speech engine is [tinyasr](https://github.com/dkaraush/tinyasr), a 40 MB download. [Others can be plugged in](docs/speech-engines.md).
 - If you want, an AI looks for misheard words in the text of a note. It is off until you set it up, and you review each change.
 - No analytics, and the page only talks to its own server.

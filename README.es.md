@@ -6,6 +6,8 @@
 
 Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu navegador: **ningún servidor oye tu audio para transcribirlo.** Lo corriges oyendo cada palabra y lo encuentras cuando lo necesites.
 
+> **¿Qué significa el nombre?** En quechua, *kunka* es el cuello, la garganta y también la voz. El quechua puede repetir un sustantivo para nombrar muchos juntos: *rumi* es piedra, y *rumi-rumi*, pedregal. *Kunkakunka* no la hemos encontrado en ningún diccionario, pero leída así sería un conjunto de voces.
+
 <p align="center">
   <img src="docs/images/screens.png" alt="Tres pantallas de la aplicación en un móvil: la lista de notas, una grabación con su texto apareciendo y una nota con su reproductor" width="820">
 </p>
@@ -13,7 +15,7 @@ Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu naveg
 - El texto aparece mientras hablas. Al terminar, la grabación se transcribe otra vez con más cuidado.
 - Funciona sin conexión y se instala como una aplicación, en el móvil y en el ordenador.
 - Pulsa una palabra para oírla. Exporta a .txt o .srt.
-- Entiende español, inglés, italiano y portugués. La aplicación está en inglés y en español.
+- Entiende español, inglés, italiano y portugués. La aplicación está en los mismos cuatro.
 - El motor de voz es [tinyasr](https://github.com/dkaraush/tinyasr), una descarga de 40 MB. [Se pueden conectar otros](docs/speech-engines.md) (en inglés).
 - Si quieres, una IA busca palabras mal oídas en el texto de una nota. Está apagada hasta que la configuras, y revisas cada cambio.
 - Sin analítica, y la página solo habla con su propio servidor.

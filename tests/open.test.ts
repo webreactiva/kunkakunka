@@ -12,6 +12,8 @@ const { ask } = await import("../src/server/access.ts");
 const { correct } = await import("../src/server/correct.ts");
 const { database } = await import("../src/server/db.ts");
 const { aiUse, user } = await import("../src/server/schema.ts");
+const { MAIL_LOCALES } = await import("../src/server/mail.ts");
+const { LOCALES } = await import("../src/i18n/index.ts");
 
 const mails: string[] = [];
 let ip = 0;
@@ -83,3 +85,5 @@ it("the AI has a limit for everyone together, also when they ask at once", async
   // They are taken before asking: only the answers can go over
   expect(all.filter((r) => r.status === "fulfilled").length).toBeLessThanOrEqual(3);
 });
+
+it("the emails are in the languages of the app", () => { expect([...MAIL_LOCALES]).toEqual(Object.keys(LOCALES)); });

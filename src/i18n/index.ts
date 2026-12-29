@@ -1,9 +1,11 @@
 import { createAtom, useSelector } from "@tanstack/react-store";
 import { en } from "./en.ts";
 import { es } from "./es.ts";
+import { it } from "./it.ts";
+import { pt } from "./pt.ts";
 
-// To add a language: a file with the type Messages, and a line here
-export const LOCALES = { en: { name: "English", messages: en }, es: { name: "Español", messages: es } };
+// To add a language: a file with the type Messages, and a line here and in `MAIL_LOCALES`, in src/server/mail.ts
+export const LOCALES = { en: { name: "English", messages: en }, es: { name: "Español", messages: es }, it: { name: "Italiano", messages: it }, pt: { name: "Português", messages: pt } };
 export type Locale = keyof typeof LOCALES;
 const KEY = "locale";
 

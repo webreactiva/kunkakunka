@@ -497,7 +497,12 @@ test.describe("languages", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-    await page.getByRole("main").getByLabel("Idioma de la aplicación").selectOption("en");
+    await page.getByRole("main").getByLabel("Idioma de la aplicación").selectOption("it");
+    await expect(page.getByRole("heading", { name: "Impostazioni" })).toBeVisible();
+    await page.getByRole("main").getByLabel("Lingua dell'app").selectOption("pt");
+    await expect(page.getByRole("heading", { name: "Configurações" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt");
+    await page.getByRole("main").getByLabel("Idioma do aplicativo").selectOption("en");
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   });
 });
