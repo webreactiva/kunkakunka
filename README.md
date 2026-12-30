@@ -8,6 +8,12 @@ Record a note, or open an audio or video file. The text is made inside your brow
 
 > **What does the name mean?** In Quechua, *kunka* is the neck, the throat and also the voice. Quechua can repeat a noun to name many of them together: *rumi* is a stone, and *rumi-rumi*, stony ground. *Kunkakunka* is not a word we have found in a dictionary, but read that way it would be a gathering of voices.
 
+
+
+https://github.com/user-attachments/assets/36851e91-a663-49f9-a301-86307779d353
+
+
+
 <p align="center">
   <img src="docs/images/screens.png" alt="Three screens of the app on a phone: the list of notes, a recording with its text appearing, and a note with its player" width="820">
 </p>
