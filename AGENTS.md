@@ -46,7 +46,7 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 
 ## Rules
 
-- **The audio is never sent anywhere to be transcribed**, and the page only talks to its own server. The e2e tests "offline…" and "the page cannot talk to other servers" hold that promise: do not weaken them.
+- **The app never sends the audio anywhere to be transcribed**, and the page only talks to its own server. The e2e tests "offline…" and "the page cannot talk to other servers" hold that promise: do not weaken them.
 - Never add an endpoint to the web server that transcribes. Other programs use `api/`, on their own computer, and it only opens to others with a token.
 - Never hold a whole decoded audio in memory.
 - In Safari, sound only starts within the tap: create the `AudioContext` before any `await`. And the installed app has its own storage, with its own model and notes.
@@ -59,4 +59,4 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 
 ## Check
 
-`pnpm build && pnpm check && pnpm test && pnpm e2e`. The e2e tests use the build, and start one server for each mode (`E2E_PORT` moves them). With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.
+`pnpm build && pnpm check && pnpm test && pnpm e2e`. `tests/api.test.ts` needs ffmpeg. The e2e tests use the build, and start one server for each mode (`E2E_PORT` moves them). With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.

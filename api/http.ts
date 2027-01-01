@@ -1,15 +1,20 @@
 // The API: POST /v1/audio/transcriptions, in the shape of OpenAI's. How to use it: docs/api.md
 import { createHash, timingSafeEqual } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createWriteStream, rmSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import busboy from "busboy";
 import { serve } from "srvx";
 import { plainText, toSrt } from "../shared/transcript.ts";
 import { LANGS, missing, transcribe, TranscribeError, type Result } from "./transcribe.ts";
 
 const env = process.env, port = Number(env.API_PORT || 3737), hostname = env.API_HOST || "127.0.0.1", token = env.API_TOKEN?.trim();
 const MAX = Number(env.API_MAX_MB || 500) * 1e6;
-const problem = missing() ?? (!token && !/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(hostname) ? "API_HOST opens the API to other computers: set API_TOKEN too, with a long random text." : null);
+const problem = missing() ?? (!(MAX > 0) ? "API_MAX_MB has to be a number of MB, such as 500." : null)
+  ?? (!(Number.isInteger(port) && port > 0 && port < 65536) ? "API_PORT has to be a number between 1 and 65535." : null) ?? (!token && !/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(hostname) ? "API_HOST opens the API to other computers: set API_TOKEN too, with a long random text." : null);
 if (problem) { console.error(problem); process.exit(1); }
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -30,14 +35,29 @@ function check(request: Request) {
     throw new Refused(403, "not-local", "Without API_TOKEN, only programs of this computer can ask, and not web pages.");
 }
 
-async function form(request: Request): Promise<FormData> {
-  const big = new Refused(413, "too-large", `The limit is ${MAX / 1e6} MB (API_MAX_MB).`);
+/** The form: the audio goes to `path` as it arrives, and the rest is returned. */
+async function receive(request: Request, path: string): Promise<Map<string, string>> {
+  const big = new Refused(413, "too-large", `The limit is ${MAX / 1e6} MB (API_MAX_MB).`), fields = new Map<string, string>();
   if (Number(request.headers.get("content-length") ?? 0) > MAX) throw big;
-  let n = 0;
-  const body = request.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(c, to) { if ((n += c.length) > MAX) to.error(big); else to.enqueue(c); } }));
-  try { return await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData(); } catch {
-    throw n > MAX ? big : new Refused(400, "invalid", "Send a form (multipart/form-data) with the audio in `file`.");
+  let size = 0, saved: Promise<void> | null = null;
+  try {
+    const form = busboy({ headers: { "content-type": request.headers.get("content-type") ?? "" }, limits: { fields: 50, fieldSize: 100_000 } });
+    form.on("field", (name, value) => { fields.set(name, value); });
+    form.on("file", (name, file) => {
+      if (name !== "file" || saved) return file.resume();
+      saved = pipeline(file, createWriteStream(path, { mode: 0o600 }));
+      saved.catch((e) => form.destroy(e));
+    });
+    await pipeline(Readable.fromWeb(request.body as never), async function* (body: AsyncIterable<Uint8Array>) {
+      for await (const c of body) { if ((size += c.length) > MAX) throw big; yield c; }
+    }, form);
+    await saved;
+  } catch (e) {
+    if (e === big || (e as NodeJS.ErrnoException).code === "ENOSPC") throw e;
+    throw new Refused(400, "invalid", "Send a form (multipart/form-data) with the audio in `file`.");
   }
+  if (!saved) throw new Refused(400, "invalid", "The audio is missing: send it in `file`.");
+  return fields;
 }
 
 const FORMATS: Record<string, (r: Result) => Response> = {
@@ -51,21 +71,31 @@ const FORMATS: Record<string, (r: Result) => Response> = {
   }),
 };
 
+// Closing it, or its terminal, deletes the audios too
+const folders = new Set<string>();
+process.on("exit", () => { for (const f of folders) rmSync(f, { recursive: true, force: true }); });
+for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(s, () => process.exit());
+
 async function transcription(request: Request) {
-  const f = await form(request), file = f.get("file"), lang = String(f.get("language") ?? "").trim().toLowerCase(), format = String(f.get("response_format") || "json");
-  if (!(file instanceof File) || !file.size) throw new Refused(400, "invalid", "The audio is missing: send it in `file`.");
-  if (lang && !LANGS.includes(lang)) throw new Refused(400, "invalid", `\`language\` can be ${LANGS.join(", ")}. Without it, it is detected.`);
-  if (!Object.hasOwn(FORMATS, format)) throw new Refused(400, "invalid", `\`response_format\` can be ${Object.keys(FORMATS).join(", ")}.`);
-  // To a file: in some formats, such as m4a, the index is at the end
-  const dir = await mkdtemp(join(tmpdir(), "kunkakunka-")), path = join(dir, "audio");
+  // In a file, and not straight to ffmpeg: in some formats, such as m4a, the index is at the end
+  const folder = await mkdtemp(join(tmpdir(), "kunkakunka-")), path = join(folder, "audio");
+  folders.add(folder);
   try {
-    await writeFile(path, file.stream(), { mode: 0o600 });
+    const f = await receive(request, path), lang = (f.get("language") ?? "").trim().toLowerCase().split(/[-_]/)[0], format = f.get("response_format") || "json";
+    if (lang && !LANGS.includes(lang)) throw new Refused(400, "invalid", `\`language\` can be ${LANGS.join(", ")}. Without it, it is detected.`);
+    if (!Object.hasOwn(FORMATS, format)) throw new Refused(400, "invalid", `\`response_format\` can be ${Object.keys(FORMATS).join(", ")}.`);
+    // Clients that ask for it do not understand a whole answer: they would show nothing
+    if (f.get("stream") === "true") throw new Refused(400, "invalid", "`stream` is not supported: leave it out.");
     return FORMATS[format](await transcribe(path, { lang: lang || undefined, signal: request.signal }));
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { await rm(folder, { recursive: true, force: true }); folders.delete(folder); }
 }
 
+process.on("uncaughtException", (e: NodeJS.ErrnoException) => {
+  console.error(e.code === "EADDRINUSE" ? `Port ${port} is taken: choose another with API_PORT.` : e);
+  process.exit(1);
+});
 const server = serve({
-  port, hostname, silent: true,
+  port, hostname, silent: true, gracefulShutdown: false,
   async fetch(request) {
     try {
       check(request);

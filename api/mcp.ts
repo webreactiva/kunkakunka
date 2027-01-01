@@ -27,14 +27,17 @@ server.registerTool("transcribe", {
   const file = path.replace(/^~(?=\/)/, homedir()), lack = missing();
   if (lack) return error(lack);
   if (!isAbsolute(file)) return error("The path has to be absolute.");
-  if (!(await stat(file).catch(() => null))?.isFile()) return error(`There is no file at ${file}`);
+  // In Windows, looking at one would call that computer
+  if (/^[\\/]{2}/.test(file)) return error("Network paths are not allowed: copy the file to this computer.");
+  const there = await stat(file).catch(() => null);
+  if (!there?.isFile()) return error(there?.isDirectory() ? `${file} is a folder: give the path of one file.` : `There is no file at ${file}`);
   try {
     const token = _meta?.progressToken;
     const { paragraphs } = await transcribe(file, {
       lang: language, signal,
-      onProgress: (s) => { if (token !== undefined) void sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: s, message: `${clock(s)} of audio done` } }).catch(() => {}); },
+      onProgress: (s) => { if (token !== undefined) void sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: s, message: `${clock(s)} of audio read` } }).catch(() => {}); },
     });
-    if (!paragraphs.length) return error("No speech was found in this file.");
+    if (!paragraphs.length) return { content: [{ type: "text" as const, text: "(No speech was found in this file.)" }] };
     const text = format === "srt" ? toSrt(paragraphs) : format === "timed" ? paragraphs.map((p) => `[${clock(p[0][1])}] ${paragraphText(p)}`).join("\n\n") : plainText(paragraphs);
     return { content: [{ type: "text" as const, text }] };
   } catch (e) { return error(`The file could not be transcribed: ${e instanceof Error ? e.message : e}`); }

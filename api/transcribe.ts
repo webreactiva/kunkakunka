@@ -25,6 +25,7 @@ export function missing(): string | null {
 
 let worker: ChildProcess | null = null, idle: NodeJS.Timeout | undefined, last: Promise<unknown> = Promise.resolve();
 const stop = () => { worker?.kill("SIGKILL"); worker = null; };
+process.on("exit", stop);
 
 function start() {
   // Its standard output goes nowhere: in the MCP server, that is where the protocol goes
@@ -38,7 +39,8 @@ function start() {
 export function transcribe(path: string, o: Options = {}): Promise<Result> {
   const turn = last.then(() => { o.signal?.throwIfAborted(); return run({ path, lang: o.lang ?? "auto" }, o); });
   last = turn.catch(() => {});
-  return turn;
+  // Whoever leaves does not wait for their turn
+  return new Promise((ok, fail) => { o.signal?.addEventListener("abort", () => fail(o.signal!.reason), { once: true }); turn.then(ok, fail); });
 }
 
 function run(job: Job, { signal, onProgress }: Options) {

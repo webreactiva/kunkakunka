@@ -4,8 +4,8 @@ What was decided, what was measured and what is still open.
 
 ## Decisions
 
-- **The transcription runs in the browser, always.** It is the point of the project. A content security policy and two tests keep the promise.
-- **Other programs transcribe on their own computer too** (`api/`). The web server cannot do it without hearing the audio and paying for it, not even with a headless browser, which would run there as well. The engine is WebAssembly and does not need a browser: in Node, 308 s of speech (an 11 s sample repeated) took 13 s with 4 threads on a 4-core container.
+- **In the app, the transcription runs in the browser, always.** It is the point of the project. A content security policy and two tests keep the promise.
+- **Other programs transcribe on their own computer too** (`api/`). The web server cannot do it without hearing the audio and paying for it, not even with a headless browser, which would run there as well. The engine is WebAssembly and does not need a browser: in Node, 308 s of speech (an 11 s sample repeated) took 13 to 18 s with 4 threads on a 4-core container. The only way for an audio to leave its computer is that the owner of a copy opens the API to others, with a token, and they send it.
 - **The notes are first on the device** (IndexedDB) and then on the server. Everything works offline and is saved when the connection comes back.
 - **If a note changes on two devices, nothing is lost:** the one on the server stays, and the other is kept as a copy.
 - **The audio is inside the database**, in pieces of 512 kB. There is one database to copy, and Turso works without another store. With many users, an object store would be cheaper.

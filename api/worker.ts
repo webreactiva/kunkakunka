@@ -13,7 +13,7 @@ import { transcriber } from "../src/engine/transcriber.ts";
 export interface Job { path: string; lang: string }
 export type Failure = "bad-audio" | "no-ffmpeg" | "engine";
 export type News = { type: "progress"; seconds: number } | { type: "done"; duration: number; lang: string | null; paragraphs: Paragraph[] } | { type: "error"; code: Failure; detail: string };
-const send = (n: News) => process.send!(n);
+const send = (n: News) => { if (process.connected) process.send!(n, () => {}); }; // nobody to tell, if whoever asked has gone
 class Problem extends Error {
   code: Failure;
   constructor(code: Failure, detail: string) { super(detail); this.code = code; }
@@ -49,8 +49,11 @@ engine.catch(() => {}); // told with the job
 
 // Sound in one file. Without playlists and the like, which can name other files and addresses
 const FORMATS = "aac,ac3,aiff,amr,asf,au,avi,caf,flac,flv,matroska,mov,mp3,mpeg,mpegts,ogg,w64,wav,webm";
+const SILENT = "there is no sound in it";
 async function* decode(path: string) {
-  const p = spawn("ffmpeg", ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", FORMATS, "-i", `file:${path}`, "-map", "0:a:0", "-f", "f32le", "-ac", "1", "-ar", String(RATE), "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn("ffmpeg", ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", FORMATS, "-i", `file:${path}`, "-map", "0:a:0",
+    // Silence where the file has none: the times are those of the video, also when its sound starts later
+    "-af", "aresample=async=1:first_pts=0", "-f", "f32le", "-ac", "1", "-ar", String(RATE), "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
   let said = "";
   p.stderr.setEncoding("utf8").on("data", (s: string) => { said = (said + s).slice(-500); });
   const end = new Promise<number | null>((ok, fail) => {
@@ -66,7 +69,10 @@ async function* decode(path: string) {
       // A copy: samples have to start at a multiple of 4
       if (whole) yield new Float32Array(new Uint8Array(b.subarray(0, whole)).buffer);
     }
-    if (await end) throw new Problem("bad-audio", said.trim().replaceAll(path, "the file") || "ffmpeg could not read it");
+    const code = await end;
+    // Without a code, something killed it: what there is would be a cut text
+    if (code === null) throw new Problem("engine", "ffmpeg was stopped before the end");
+    if (code) throw new Problem("bad-audio", said.includes("matches no streams") ? SILENT : said.trim().replaceAll(path, "the file") || "ffmpeg could not read it");
   } finally { p.kill(); }
 }
 
@@ -78,7 +84,7 @@ async function run({ path, lang }: Job) {
     samples += pcm.length;
     if (samples - told >= 10 * RATE) { told = samples; send({ type: "progress", seconds: samples / RATE }); }
   }
-  if (!samples) throw new Problem("bad-audio", "there is no sound in it");
+  if (!samples) throw new Problem("bad-audio", SILENT);
   const paragraphs = await t.finish();
   send({ type: "done", duration: samples / RATE, lang: heard, paragraphs });
 }

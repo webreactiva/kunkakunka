@@ -41,18 +41,18 @@ It answers `{"text": "…"}`. These are the fields of the form:
 | Field | |
 |---|---|
 | `file` | The audio or video. Compulsory |
-| `language` | `en`, `es`, `it` or `pt`. Without it, it is detected |
+| `language` | `en`, `es`, `it` or `pt`. Without it, it is detected from the first minute |
 | `response_format` | `json` (default), `text`, `srt`, or `verbose_json`: duration, language, paragraphs, and words with their times, in seconds |
 
-The address and the fields are those of [OpenAI's transcription API](https://platform.openai.com/docs/api-reference/audio/createTranscription), so a program that lets you change the address of that service may work with `http://localhost:3737/v1`. Other fields, such as `model` or `prompt`, are ignored. `vtt` and `stream` are not there. `language` in the answer is a code, `en`, and not a name.
+The address and the fields are those of [OpenAI's transcription API](https://platform.openai.com/docs/api-reference/audio/createTranscription), so a program that lets you change the address of that service may work with `http://localhost:3737/v1`. The official clients for Node and Python do. If yours insists on a key and there is no `API_TOKEN`, any text will do. Other fields, such as `model` or `prompt`, are ignored, and `vtt` and `stream` are refused. In `verbose_json`, `language` is a code, `en`, and not a name, or `null` if there was no speech, and the scores of each segment are missing: we have none to give.
 
 If something is wrong, it answers `{"error": {"code": "…", "message": "…"}}` with 400 (the request, or an audio that cannot be read), 401, 403, 413 or 500. `GET /health` says if it is up.
 
-Audios are transcribed one at a time, and the rest wait. There is no answer until the end: give your program enough time.
+Audios are transcribed one at a time, and the rest wait. There is no answer until the end, and the wait counts for the patience of your program. `fetch` in Node, and with it OpenAI's client, gives up after 5 minutes: for long recordings, give it an undici `Agent` with `headersTimeout: 0`. There is no limit on how long an audio can be, only on the size of its file.
 
 ### Settings
 
-They are environment variables.
+They are environment variables. The `.env` file is for the web server: this does not read it.
 
 | | Default | |
 |---|---|---|
@@ -69,7 +69,7 @@ API_HOST=0.0.0.0 API_TOKEN=$(openssl rand -hex 32) pnpm api
 
 Keep that token, and put HTTPS in front if it leaves your network: without it, the audio and the token travel in the clear. From then on, that computer does the work of whoever has the token.
 
-The file is kept in the temporary folder while it is transcribed, and then deleted.
+The file is kept in the temporary folder until it is transcribed, and then deleted, also if you close the API. Only if its process is killed by force, or the computer goes off, can one be left in a folder called `kunkakunka-…`.
 
 ## The MCP server
 
@@ -92,8 +92,8 @@ Use `node`, not `pnpm`, which writes lines of its own where the protocol goes.
 
 The audio stays on your computer, but **the text goes to your assistant**, and to its provider if the model is not local. The tool can read any audio or video your user can read: that is for your client to ask about.
 
-If a long recording fails because of the time, raise the limit for tools in your client. The server reports its progress, and some clients wait longer because of it.
+If a long recording fails because of the time, raise the limit for tools in your client. The one in the official SDK for TypeScript gives up after a minute unless told otherwise (`timeout`, `resetTimeoutOnProgress`). The server reports its progress to the clients that ask for it.
 
 ## What to expect
 
-The same draft as in the app: see [the README](../README.md#what-to-expect). On a 4-core container, without GPU, 308 s of speech (an 11 s sample repeated 28 times) took 13 to 15 s and 440 MB at most, besides the 80 MB of the API. A minute after the last one, the engine closes and gives its memory back.
+The same draft as in the app: see [the README](../README.md#what-to-expect). On a 4-core container, without GPU, 308 s of speech (an 11 s sample repeated 28 times) took 13 to 18 s and 440 MB at most, besides the 100 MB of the API. A minute after the last one, the engine closes and gives its memory back.

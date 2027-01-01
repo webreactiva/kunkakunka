@@ -1,7 +1,8 @@
 // The API and the MCP server as they are used: two programs, with the real model and ffmpeg. They need `pnpm assets`.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { openAsBlob } from "node:fs";
-import { mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,12 +15,14 @@ const PORT = 3797, OPEN = PORT + 1, at = (p: number) => `http://127.0.0.1:${p}/v
 const running: ChildProcess[] = [];
 let tmp: string, mcp: Client;
 
-/** Starts it, and gives what it says first. */
-const start = (env: Record<string, string>) => new Promise<string>((ok) => {
+const left = async () => (await readdir(tmp)).filter((f) => f.startsWith("kunkakunka-"));
+/** Starts it, and waits for what it has to say. */
+const start = (env: Record<string, string>, says = "kunkakunka API") => new Promise<ChildProcess>((ok, fail) => {
   const p = spawn(process.execPath, ["api/http.ts"], { env: { ...process.env, TMPDIR: tmp, ...env } });
   running.push(p);
   let said = "";
-  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { said += d; if (said.includes("\n")) ok(said); });
+  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { said += d; if (said.includes(says)) ok(p); });
+  p.on("exit", () => fail(new Error(said)));
 });
 const ask = async (fields: Record<string, string | Blob> = {}, { port = PORT, headers = {} } = {}) => {
   const body = new FormData();
@@ -44,16 +47,18 @@ it("transcribes, in every format, and leaves no audio behind", async () => {
   expect(all.words.length).toBeGreaterThan(15);
   expect(all.words[0]).toEqual({ word: expect.any(String), start: expect.any(Number), end: expect.any(Number) });
   // Two at once: they wait for each other
-  const [plain, srt] = await Promise.all([ask({ language: "en" }), ask({ response_format: "srt" })]);
+  const [plain, srt] = await Promise.all([ask({ language: "en-US" }), ask({ response_format: "srt" })]);
   expect((await plain.json()).text).toMatch(SAYS);
   expect(await srt.text()).toMatch(/^1\n00:00:0\d,\d{3} --> /);
-  expect(await readdir(tmp)).toEqual([]);
+  expect(await left()).toEqual([]);
 }, 60_000);
 
 it("says what is wrong with a request", async () => {
   const fails = async (fields: Record<string, string | Blob>) => { const r = await ask(fields); return [r.status, (await r.json()).error.code]; };
   expect(await fails({ file: "" })).toEqual([400, "invalid"]);
   expect(await fails({ language: "xx" })).toEqual([400, "invalid"]);
+  expect(await fails({ stream: "true" })).toEqual([400, "invalid"]);
+  expect((await fetch(at(PORT), { method: "POST", body: "not a form" })).status).toBe(400);
   expect(await fails({ response_format: "constructor" })).toEqual([400, "invalid"]);
   expect(await fails({ file: new Blob(["this is not audio"]) })).toEqual([400, "bad-audio"]);
   expect(await fails({ file: new Blob([new Uint8Array(1_100_000)]) })).toEqual([413, "too-large"]);
@@ -69,7 +74,8 @@ it("does not answer web pages, nor other names", async () => {
 });
 
 it("is open to other computers only with a token", async () => {
-  expect(await start({ API_PORT: "3799", API_HOST: "0.0.0.0", API_TOKEN: "" })).toContain("API_TOKEN");
+  await start({ API_PORT: "3799", API_HOST: "0.0.0.0", API_TOKEN: "" }, "set API_TOKEN");
+  await start({ API_PORT: "3799", API_MAX_MB: "500MB" }, "API_MAX_MB has to be");
   expect((await ask({}, { port: OPEN })).status).toBe(401);
   expect((await ask({}, { port: OPEN, headers: { authorization: "Bearer other" } })).status).toBe(401);
   expect((await ask({}, { port: OPEN, headers: { authorization: "Bearer secret" } })).status).toBe(200);
@@ -82,8 +88,36 @@ it("a cancelled request does not stop the next one", async () => {
   setTimeout(() => stop.abort(), 150);
   expect(await gone).toBe("gone");
   expect((await (await ask()).json()).text).toMatch(SAYS);
-  await expect.poll(() => readdir(tmp)).toEqual([]);
+  await expect.poll(left).toEqual([]);
 }, 60_000);
+
+it("closing it deletes the audio, and does not wait for anything", async () => {
+  const own = join(tmp, "closing");
+  await mkdir(own);
+  const p = await start({ API_PORT: "3799", TMPDIR: own });
+  const gone = ask({}, { port: 3799 }).catch(() => "gone");
+  await expect.poll(() => readdir(own)).toHaveLength(1);
+  p.kill("SIGHUP");
+  await once(p, "exit");
+  expect(await readdir(own)).toEqual([]);
+  expect(await gone).toBe("gone");
+}, 30_000);
+
+it("never gives a cut text as if it were whole", async () => {
+  const bin = join(tmp, "bin");
+  await mkdir(bin);
+  // An ffmpeg that is killed halfway, as when there is no memory left
+  await writeFile(join(bin, "ffmpeg"), '#!/bin/sh\n[ "$1" = -version ] && exit 0\nhead -c 640000 /dev/zero\nkill -9 $$\n', { mode: 0o755 });
+  await start({ API_PORT: "3796", PATH: `${bin}:${process.env.PATH}` });
+  expect((await ask({}, { port: 3796 })).status).toBe(500);
+}, 30_000);
+
+it("the times are those of the video when its sound starts later", async () => {
+  const late = join(tmp, "late.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=16", "-itsoffset", "5", "-i", SPEECH, "-c:a", "aac", late]);
+  const { words } = await (await ask({ file: await openAsBlob(late), response_format: "verbose_json" })).json();
+  expect(words[0].start).toBeGreaterThan(5);
+}, 30_000);
 
 it("MCP: one tool, that transcribes a file of this computer", async () => {
   expect((await mcp.listTools()).tools.map((t) => t.name)).toEqual(["transcribe"]);
