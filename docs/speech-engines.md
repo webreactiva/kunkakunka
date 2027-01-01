@@ -57,6 +57,7 @@ If you remove tinyasr, or change the default, correct the text too: "What to exp
 - **Words.** `RawWord` is a word with its start and end, in seconds from the beginning of the audio, not of the window. A word with blank text ends the paragraph. `join` sticks it to the one before.
 - **An engine that gives no times for the words.** Give the ones of the sentence, shared among its words: `spreadText(text, start, end)` in `shared/transcript.ts` does it. Pressing a word will play from near it, not from it.
 - **Threads.** `start` is called with up to 4. If it fails, it is called again with 1.
+- **Node.** The API and the MCP server ([`docs/api.md`](api.md)) run the first model of the list in Node, which has no page and only a small stand-in for `Worker` (`api/worker.ts`). If your engine needs more than that, they will not work with it. With `detects: false`, they use its first language when nobody gives one.
 - **Errors.** Throw. The app shows a message and keeps the audio.
 
 ## A sketch for Whisper

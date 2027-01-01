@@ -17,6 +17,7 @@ Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu naveg
 - Pulsa una palabra para oírla. Exporta a .txt o .srt.
 - Entiende español, inglés, italiano y portugués. La aplicación está en los mismos cuatro.
 - El motor de voz es [tinyasr](https://github.com/dkaraush/tinyasr), una descarga de 40 MB. [Se pueden conectar otros](docs/speech-engines.md) (en inglés).
+- Otros programas y agentes de código pueden usar la transcripción, en tu ordenador, con [una API y un servidor MCP](docs/api.md) (en inglés).
 - Si quieres, una IA busca palabras mal oídas en el texto de una nota. Está apagada hasta que la configuras, y revisas cada cambio.
 - Sin analítica, y la página solo habla con su propio servidor.
 

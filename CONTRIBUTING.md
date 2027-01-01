@@ -19,9 +19,9 @@ It opens on <http://localhost:3000>. Before sending it:
 pnpm build && pnpm check && pnpm test && pnpm e2e
 ```
 
-The first time, `pnpm e2e` needs its browser: `pnpm exec playwright install chromium`.
+`pnpm test` needs [ffmpeg](https://ffmpeg.org), for the API. The first time, `pnpm e2e` needs its browser: `pnpm exec playwright install chromium`.
 
-[`AGENTS.md`](AGENTS.md) is the map of the code and its rules, for people and for coding agents. The ones that are not negotiable: the audio is never sent anywhere to be transcribed, the page only talks to its own server, and there are no analytics.
+[`AGENTS.md`](AGENTS.md) is the map of the code and its rules, for people and for coding agents. The ones that are not negotiable: the app never sends the audio anywhere to be transcribed, the page only talks to its own server, and there are no analytics.
 
 - **Another language for the app:** one file in `src/i18n/` and a line in `index.ts`.
 - **Another speech engine or model:** [`docs/speech-engines.md`](docs/speech-engines.md).
