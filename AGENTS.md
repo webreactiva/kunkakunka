@@ -22,6 +22,7 @@ Ask who will use it, and set `MODE` with what they say. Do not choose for them i
 - `src/lib/thanks.ts`: sharing, and the one time it asks for a star. The address of the project is `repository` in `package.json`, and nowhere else in the code.
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in English, Spanish, Italian and Portuguese (as in Brazil).
+- `api/`: the local API (`http.ts`) and the MCP server (`mcp.ts`), for other programs. They run in Node on the computer of whoever asks, apart from the web server, with the engine in a process of its own (`worker.ts`) and ffmpeg to decode. `src/engine/transcriber.ts` is shared with the app. How they are used: `docs/api.md`.
 - `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
 - `serve.mjs`, `serve.config.mjs`: production server, headers and CSP. `src/sw.ts`: service worker.
 
@@ -46,6 +47,7 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 ## Rules
 
 - **The audio is never sent anywhere to be transcribed**, and the page only talks to its own server. The e2e tests "offline…" and "the page cannot talk to other servers" hold that promise: do not weaken them.
+- Never add an endpoint to the web server that transcribes. Other programs use `api/`, on their own computer, and it only opens to others with a token.
 - Never hold a whole decoded audio in memory.
 - In Safari, sound only starts within the tap: create the `AudioContext` before any `await`. And the installed app has its own storage, with its own model and notes.
 - The splash is drawn three times: `src/ui/Splash.tsx`, `public/icon.svg` and `public/startup/` (`node scripts/icons.mjs`).

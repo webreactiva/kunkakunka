@@ -1,17 +1,14 @@
 // File → decoded in chunks → mono 16 kHz → the speech engine and Opus. The whole audio is never in memory as PCM.
 import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, canEncodeAudio, Input, Output, Quality, WebMOutputFormat } from "mediabunny";
-import { appendRaw, trimEmpty, type Paragraph, type RawWord } from "../../shared/transcript.ts";
 import { AssetError, download } from "./assets.ts";
 import { boot } from "./boot.ts";
 import { peakMeter } from "./peaks.ts";
 import { modelOf } from "./models.ts";
 import type { EngineErrorCode, EngineEvent, FetchJob, Job } from "./protocol.ts";
-import { concat, RATE, resampler } from "./resample.ts";
-import type { Transcription } from "./speech.ts";
+import { RATE, resampler } from "./resample.ts";
+import { transcriber } from "./transcriber.ts";
 
 const BITRATE = 24_000;
-/** What is heard to know the language. */
-const HEAD = 60;
 /** Seconds of the compressed copy that are listened to before trusting it. */
 const CHECKED = 30;
 const send = (e: EngineEvent) => postMessage(e);
@@ -104,40 +101,11 @@ async function openSpeech(o: NonNullable<Job["asr"]>) {
   const { engine, threads, kept } = await boot(model, o.threads, (done, total) => send({ type: "download", done, total }));
   send({ type: "ready", threads, loadMs: performance.now() - t0, kept });
 
-  let file: Transcription | null = null, paragraphs: Paragraph[] = [];
-  let head: Float32Array[] = [], held = 0, wait: Float32Array[] = [], waiting = 0;
-
-  const words = (raw: RawWord[]) => {
-    if (!raw.length) return;
-    const from = Math.max(0, paragraphs.length - 1);
-    paragraphs = appendRaw(paragraphs, raw);
-    send({ type: "words", from, paragraphs: trimEmpty(paragraphs.slice(from)) });
-  };
-  const start = async (lang: string) => {
-    file = engine.transcribe(lang, o.tuning);
-    for (const c of head) words(await file.push(c));
-    head = [];
-  };
-  const guess = async () => {
-    const r = await engine.detect?.(concat(head, held)), lang = r?.lang ?? model.langs[0];
-    send({ type: "lang", lang, confidence: r?.confidence ?? 0 });
-    await start(lang);
-  };
-  if (o.lang !== "auto") await start(o.lang);
-
-  // Half a second at a time: decoders give tiny pieces, and each call into the engine has a cost
-  const flush = async () => {
-    if (!waiting) return;
-    const c = concat(wait, waiting);
-    wait = []; waiting = 0;
-    if (file) return words(await file.push(c));
-    head.push(c); held += c.length;
-    if (held >= HEAD * RATE) await guess();
-  };
-  return {
-    async push(pcm: Float32Array) { wait.push(pcm); waiting += pcm.length; if (waiting >= RATE / 2) await flush(); },
-    async finish() { await flush(); if (!file) await guess(); words(await file!.finish()); },
-  };
+  return transcriber(engine, {
+    lang: o.lang, langs: model.langs, tuning: o.tuning,
+    onLang: (lang, confidence) => send({ type: "lang", lang, confidence }),
+    onWords: (from, paragraphs) => send({ type: "words", from, paragraphs }),
+  });
 }
 
 /** Speech at 24 kbps: about 11 MB an hour. Null where the browser cannot encode Opus. */

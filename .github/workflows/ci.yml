@@ -15,6 +15,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm check
+      # For the tests of api/
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       # Includes the promise of the product: offline, it transcribes and asks the network for nothing

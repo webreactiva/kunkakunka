@@ -16,6 +16,7 @@
     "dev": "pnpm assets && vite dev",
     "build": "pnpm assets && vite build && node scripts/build-sw.mjs && node scripts/licenses.mjs",
     "start": "node serve.mjs",
+    "api": "node api/http.ts",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
     "test": "vitest run",
     "e2e": "playwright test",
@@ -48,6 +49,7 @@
   "devDependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "@fontsource/departure-mono": "^6.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@playwright/test": "1.63.0",
     "@tanstack/react-devtools": "^0.10.17",
     "@tanstack/react-query-devtools": "^5.109.0",
