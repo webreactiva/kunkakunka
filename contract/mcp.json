@@ -1,0 +1,36 @@
+{
+  "tools": [
+    {
+      "name": "transcribe",
+      "title": "Transcribe audio or video",
+      "description": "Writes down what is said in an audio or video file of this computer. It runs here: the audio is not sent anywhere. The result is a draft: names and technical terms can be wrong, and it does not say who is speaking. A long recording takes minutes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "description": "Absolute path of the file. It can start with ~/" },
+          "language": { "type": "string", "enum": ["en", "es", "it", "pt"], "description": "Spoken language. Without it, it is detected" },
+          "format": {
+            "type": "string", "enum": ["text", "timed", "srt"], "default": "text",
+            "description": "text: paragraphs. timed: each paragraph with the time it starts. srt: subtitles"
+          }
+        },
+        "required": ["path"]
+      },
+      "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    }
+  ],
+  "says": {
+    "needs": "`{name}` is missing, or is not text.",
+    "oneOf": "`{name}` can be {values}.",
+    "notAbsolute": "The path has to be absolute.",
+    "network": "Network paths are not allowed: copy the file to this computer.",
+    "folder": "{file} is a folder: give the path of one file.",
+    "noFile": "There is no file at {file}",
+    "noFfmpeg": "ffmpeg is not installed, or not in the PATH. It is what reads the audio files.",
+    "noSpeech": "(No speech was found in this file.)",
+    "noSound": "there is no sound in it",
+    "unreadable": "ffmpeg could not read it",
+    "failed": "The file could not be transcribed: {reason}",
+    "progress": "{clock} of audio read"
+  }
+}

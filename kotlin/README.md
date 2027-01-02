@@ -1,0 +1,42 @@
+# kunkakunka in Kotlin
+
+The app for computers and Android, and an MCP server that needs no Node. Without a browser inside: the screens are drawn by Compose, and the speech engine is tinyasr compiled for each system. What it shares with the web is in [`contract/`](../contract/README.md).
+
+It records, opens audio and video files, transcribes them, and keeps the notes on the device, to hear, copy, rename or delete. It has no accounts and uses no network.
+
+**It does not have yet**, and the web does: the text while you speak, notes on several devices, correcting the text word by word, searching, exporting, the AI and the HTTP API. There is no version for iPhone.
+
+## What you need
+
+JDK 21, [Rust](https://rustup.rs) and, on a computer, [ffmpeg](https://ffmpeg.org) to open files that are not ours. For Android, also its SDK with the NDK, in `ANDROID_HOME`, and its targets in Rust:
+
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android
+```
+
+The first build downloads the speech model and checks it against the hashes of the contract.
+
+| | |
+|---|---|
+| `./gradlew :app:run` | Opens the app |
+| `./gradlew :app:packageDistributionForCurrentOS` | Makes its installer |
+| `./gradlew :android:assembleDebug` | The APK, in `android/build/outputs/apk/debug` |
+| `./gradlew :mcp:installDist` | The MCP server, in `mcp/build/install/kunkakunka-mcp` |
+| `./gradlew :core:jvmTest :app:jvmTest` | The tests. They leave a picture of every screen in `app/build/shots` |
+
+On a computer the notes are in the folder for data of each system, and `KUNKAKUNKA_DIR` moves them. Each one is two files: `.wav`, and `.json` with its text.
+
+## Map
+
+- `engine/`: tinyasr for the JVM and Android, in Rust. Nothing else is in Rust.
+- `core/`: without screens. `commonMain` has the contract, the transcript, the sound and the note; `Engine` is what a speech engine has to give. `sharedJvm` is what computers and Android have in common.
+- `mcp/`: the MCP server.
+- `app/`: the app. `Store.kt` is what it does, `App.kt` the screens, `Look.kt` the pieces, `Say.kt` the texts of its own. `Device.kt` is all that changes from one system to another: `Desktop.kt` and `Android.kt` are the two there are.
+- `android/`: the package for Android: manifest and icon.
+
+## Rules
+
+- **Android does not get the `INTERNET` permission.** The system itself keeps the audio from leaving. The model goes inside the app.
+- Nothing from `java.*` or `android.*` in `commonMain`: it would close the door to an iPhone.
+- Only `foundation` from Compose, without Material: the look is ours.
+- Never hold a whole audio in memory: it is written and read in pieces.

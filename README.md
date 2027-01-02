@@ -24,6 +24,7 @@ https://github.com/user-attachments/assets/36851e91-a663-49f9-a301-86307779d353
 - It understands English, Spanish, Italian and Portuguese. The app itself is in the same four.
 - The speech engine is [tinyasr](https://github.com/dkaraush/tinyasr), a 40 MB download. [Others can be plugged in](docs/speech-engines.md).
 - Other programs and coding agents can use the transcription, on your computer, through [an API and an MCP server](docs/api.md).
+- There is a first version of [an app without a browser](kotlin/README.md), for computers and Android, in Kotlin.
 - If you want, an AI looks for misheard words in the text of a note. It is off until you set it up, and you review each change.
 - No analytics, and the page only talks to its own server.
 

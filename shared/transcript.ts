@@ -7,6 +7,11 @@ export type Paragraph = Word[];
 export const paragraphText = (p: Paragraph) => p.map((w) => w[0]).join(" ");
 export const plainText = (ps: Paragraph[]) => ps.map(paragraphText).join("\n\n");
 
+/** Each paragraph with the time it starts. */
+export const toTimed = (ps: Paragraph[]) => ps.map((p) => `[${hms(p[0][1])}] ${paragraphText(p)}`).join("\n\n");
+/** 00:00:00 */
+export const hms = (s: number) => [s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+
 /** What a speech engine returns. `join`: it goes on the word before, without a space. A blank text ends the paragraph. */
 export interface RawWord { text: string; start: number; end: number; join?: boolean }
 

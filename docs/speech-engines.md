@@ -14,7 +14,7 @@ With one model in the list, the app looks as it does now. With more, Settings sh
 | `src/engine/speech.ts` | The interface: `SpeechModel`, the light description for the screens, and `Engine`, the code that runs in a worker |
 | `src/engine/models.ts` | The list of models. The first is the default |
 | `src/engine/engines.ts` | How to load the code of each engine. Several models can share one |
-| `shared/asr-assets.json` | The files of tinyasr, with their size and hash |
+| `contract/asr-assets.json` | The files of tinyasr, with their size and hash |
 | `src/engine/tinyasr/` | All that is particular to tinyasr. Use it as the example |
 
 The app does the rest: it decodes the file, mixes it to mono, resamples it to 16 kHz, downloads and checks the model, turns words into paragraphs and compresses the audio.

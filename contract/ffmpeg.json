@@ -1,0 +1,9 @@
+{
+  "about": "How a file becomes sound for the engine: mono, 16 kHz, 32-bit floats. Only formats that hold their sound in one file: a playlist could name other files and addresses. Silence where the file has none, so the times are those of the video, also when its sound starts later. {path} is the file.",
+  "args": [
+    "-v", "error", "-nostdin", "-protocol_whitelist", "file",
+    "-format_whitelist", "aac,ac3,aiff,amr,asf,au,avi,caf,flac,flv,matroska,mov,mp3,mpeg,mpegts,ogg,w64,wav,webm",
+    "-i", "file:{path}", "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0",
+    "-f", "f32le", "-ac", "1", "-ar", "16000", "pipe:1"
+  ]
+}
