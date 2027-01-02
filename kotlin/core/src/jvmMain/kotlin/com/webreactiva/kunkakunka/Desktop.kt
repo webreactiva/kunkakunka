@@ -62,6 +62,11 @@ fun decode(path: String, onPcm: (FloatArray) -> Unit) {
     } finally { p.destroyForcibly(); reader?.interrupt() }
 }
 private const val PIECE = RATE * 4
+/** Makes an mp3 of an audio of ours, in `to`. False without ffmpeg, or if it cannot make them. Interrupting the thread stops it. */
+fun toMp3(wav: String, to: String): Boolean {
+    val p = ffmpeg(listOf("-v", "quiet", "-nostdin", "-y", "-i", "file:$wav", "-c:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "file:$to"), mix = true) ?: return false
+    try { p.inputStream.close(); return p.waitFor() == 0 } finally { p.destroyForcibly() }
+}
 fun hasFfmpeg() = ffmpeg(listOf("-version"), mix = true)?.run { inputStream.readAllBytes(); waitFor() == 0 } ?: false
 /** In a Mac, an app opened from its icon does not see what Homebrew installs, in one of those two places. */
 private fun ffmpeg(args: List<String>, mix: Boolean = false): Process? = listOf("ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg").firstNotNullOfOrNull {

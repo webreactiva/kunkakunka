@@ -66,6 +66,8 @@ Con JDK 21, [Rust](https://rustup.rs) y [ffmpeg](https://ffmpeg.org), se abre as
 cd kotlin && ./gradlew :app:run
 ```
 
+En el ordenador, la carpeta de arriba deja elegir dónde guardar además cada nota en mp3 y en un fichero de texto. Si es una carpeta que sincroniza Google Drive u otro servicio, las notas llegan allí sin darle a la app ninguna cuenta.
+
 Todavía no hay instaladores para descargar. Hace menos que la web: no saca texto mientras hablas, ni deja corregirlo, ni busca, ni sincroniza. Solo se ha ejecutado en Linux: nadie la ha probado aún en un Mac, en Windows ni en un móvil. El resto, y cómo compilarla para Android, está en [`kotlin/README.md`](kotlin/README.md) (en inglés).
 
 ## Qué puedes esperar
@@ -86,7 +88,7 @@ La referencia es otra transcripción automática: sirve para comparar, no como t
 
 - En la web, las notas están en tu navegador y en el servidor que tú, u otra persona, haya instalado: el texto y una copia comprimida del audio. No van cifradas de extremo a extremo, así que quien gestiona el servidor puede leerlas.
 - En una demo sin cuenta, se quedan en el navegador. Para contar las transcripciones, el servidor guarda un código sacado de la IP, no la IP, hasta el día siguiente.
-- En la app sin navegador están solo en ese dispositivo, y nadie hace una copia por ti.
+- En la app sin navegador están solo en ese dispositivo, y nadie hace una copia por ti, salvo que elijas una carpeta para las copias. Si un servicio sincroniza esa carpeta, tiene tu audio y tu texto.
 - La corrección con IA envía el texto de una nota, nunca el audio, y solo cuando lo pides.
 
 ## Contribuir

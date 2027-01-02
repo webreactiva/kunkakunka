@@ -18,7 +18,7 @@ On Android, recording goes on with the screen locked, but transcribing and playi
 
 ## What you need
 
-JDK 21, [Rust](https://rustup.rs) and, on a computer, [ffmpeg](https://ffmpeg.org) to open files that are not ours. For Android, also its SDK with the NDK, in `ANDROID_HOME`, and its targets in Rust:
+JDK 21, [Rust](https://rustup.rs) and, on a computer, [ffmpeg](https://ffmpeg.org) to open files that are not ours and to make the mp3 of the copies. For Android, also its SDK with the NDK, in `ANDROID_HOME`, and its targets in Rust:
 
 ```bash
 rustup target add aarch64-linux-android x86_64-linux-android
@@ -36,12 +36,22 @@ The first build downloads the speech model and checks it against the hashes of t
 
 On a computer the notes are in the folder for data of each system, and `KUNKAKUNKA_DIR` moves them. Each one is two files: `.wav`, and `.json` with its text.
 
+## Copies in a folder
+
+On a computer, the key with a folder chooses where to leave a copy of every note: `2027-01-02 09.09 Title.mp3` and `.txt`. It can be a folder that Google Drive, or another service, syncs: the app only writes files, and knows nothing of accounts.
+
+- It goes in one direction. What is changed there does not come back, and deleting a note leaves its copy.
+- A new title changes the name of the files. A text that someone corrected there is not written over: the new one goes beside it, with `(2)`.
+- If the folder is not there, it says so and tries again each minute. It does not make it: it may be a disk that is not connected.
+- Without ffmpeg, the audio is a `.wav`.
+- Do not point `KUNKAKUNKA_DIR` at a synced folder: it has recordings that are not finished.
+
 ## Map
 
 - `engine/`: tinyasr for the JVM and Android, in Rust. Nothing else is in Rust.
 - `core/`: without screens. `commonMain` has the contract, the transcript, the sound and the note; `Engine` is what a speech engine has to give. `sharedJvm` is what computers and Android have in common.
 - `mcp/`: the MCP server.
-- `app/`: the app. `Store.kt` is what it does, `App.kt` the screens, `Look.kt` the pieces, `Say.kt` the texts of its own. `Device.kt` is all that changes from one system to another: `Desktop.kt` and `Android.kt` are the two there are.
+- `app/`: the app. `Store.kt` is what it does, `App.kt` the screens, `Look.kt` the pieces, `Say.kt` the texts of its own. `Device.kt` is all that changes from one system to another: `Desktop.kt` and `Android.kt` are the two there are. `FolderCopies.kt`, only on computers, makes the copies in a folder.
 - `android/`: the package for Android: manifest and icon.
 
 ## Rules

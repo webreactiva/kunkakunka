@@ -41,12 +41,14 @@ fun main() {
     val lock = try { dir.mkdirs(); FileChannel.open(File(dir, ".lock").toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).tryLock() } catch (e: IOException) { null }
     if (lock == null) { JOptionPane.showMessageDialog(null, LOCALES.first().let { if (dir.canWrite()) it.running else it.openingFailed }, "kunkakunka", JOptionPane.INFORMATION_MESSAGE); exitProcess(1) }
     val device = Desktop(dir.path)
-    val store = Store(device, CoroutineScope(SupervisorJob() + Dispatchers.Main))
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val store = Store(device, scope)
+    val copies = FolderCopies(dir, store, scope)
     application {
         val state = rememberWindowState(size = DpSize(1080.dp, 760.dp))
-        Window(onCloseRequest = { runBlocking { store.close() }; exitApplication() }, state, title = "kunkakunka", icon = icon) {
+        Window(onCloseRequest = { runBlocking { store.close(); copies.close() }; exitApplication() }, state, title = "kunkakunka", icon = icon) {
             window.minimumSize = Dimension(360, 560)
-            App(store, device, { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) })
+            App(store, device, { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) }, copies = copies)
         }
     }
     lock.close()

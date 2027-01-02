@@ -70,6 +70,8 @@ With JDK 21, [Rust](https://rustup.rs) and [ffmpeg](https://ffmpeg.org), this op
 cd kotlin && ./gradlew :app:run
 ```
 
+On a computer, the folder at the top lets you choose where to also leave each note as an mp3 and a text file. If it is a folder that Google Drive or another service syncs, the notes go there without giving the app any account.
+
 There are no installers to download yet. It does less than the web: no text while you speak, no editing, no search and no syncing. It has only been run on Linux: nobody has tried it yet on a Mac, on Windows or on a phone. [`kotlin/README.md`](kotlin/README.md) has the rest, and how to build it for Android.
 
 ## What to expect
@@ -90,7 +92,7 @@ The reference is another automatic transcript, so it is good for comparing, not 
 
 - In the web app, the notes are in your browser, and on the server you or someone else has installed: the text and a compressed copy of the audio. They are not end-to-end encrypted, so whoever runs the server can read them.
 - In a demo without an account, they stay in the browser. To count the transcriptions, the server keeps a code made from the IP address, not the address, until the next day.
-- In the app without a browser, they are only on that device, and nobody makes a copy for you.
+- In the app without a browser, they are only on that device, and nobody makes a copy for you, unless you choose a folder for the copies. If a service syncs that folder, it has your audio and your text.
 - AI correction sends the text of one note, never the audio, and only when you ask.
 
 ## Contribute

@@ -23,6 +23,7 @@ What was decided, what was measured and what is still open.
 - **If the server goes back to an older copy**, the devices notice because their version is ahead, and send again what they have. If others have already made enough changes, they cannot notice.
 - **The app in Kotlin is beside the web, not in its place.** The web works anywhere without installing anything. Outside the browser the same engine is faster, and Android lets it record with the screen locked. There is no webview: it would be the web again, with its speed.
 - **What both have in common is data, not code** (`contract/`). Compiling Kotlin for the web would have changed an app that works. Two MCP servers that read the same file cannot have different tools, and a test asks both the same things.
+- **The app in Kotlin copies to a folder, and does not work in it.** With the notes themselves inside Google Drive, it would upload recordings that are not finished, and two computers would write over each other. Copies go in one direction, with names that people understand, and need no account nor permission.
 - **The app in Kotlin has no accounts yet**, and on Android it cannot use the network. Syncing will need to decide again about that permission.
 - **No analytics.**
 

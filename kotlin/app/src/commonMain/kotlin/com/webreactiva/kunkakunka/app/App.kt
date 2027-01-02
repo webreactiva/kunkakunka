@@ -65,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -97,7 +98,7 @@ fun clock(s: Double): String {
 }
 
 /** `copy` puts a text in the clipboard. */
-@Composable fun App(store: Store, device: Device, copy: (String) -> Unit, night: Boolean? = null) {
+@Composable fun App(store: Store, device: Device, copy: (String) -> Unit, night: Boolean? = null, copies: Copies? = null) {
     val content = @Composable {
         val c = LocalPalette.current
         val chosen by store.chosen.collectAsState()
@@ -108,7 +109,7 @@ fun clock(s: Double): String {
             device.Back(note != null && !wide) { store.chosen.value = null }
             Row(Modifier.fillMaxSize()) {
                 if (wide || note == null) Column((if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()).fillMaxHeight().background(c.lcd).safeDrawingPadding()) {
-                    CompositionLocalProvider(LocalInk provides c.px) { Home(store, device, notes, chosen) }
+                    CompositionLocalProvider(LocalInk provides c.px) { Home(store, device, notes, chosen, copies) }
                 }
                 if (wide || note != null) Box(Modifier.weight(1f).fillMaxHeight().background(c.paper).safeDrawingPadding()) {
                     CompositionLocalProvider(LocalInk provides c.ink) {
@@ -138,13 +139,14 @@ fun clock(s: Double): String {
 
 // The list
 
-@Composable private fun ColumnScope.Home(store: Store, device: Device, notes: List<Note>?, chosen: String?) {
+@Composable private fun ColumnScope.Home(store: Store, device: Device, notes: List<Note>?, chosen: String?, copies: Copies?) {
     val c = LocalPalette.current
     val say by store.say.collectAsState()
     val work by store.work.collectAsState()
     Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(Modifier.size(40.dp, 32.dp))
         Say("kunkakunka", Modifier.padding(start = 10.dp).weight(1f).semantics { heading() }, pixels(), 1)
+        if (copies != null) FolderKey(copies, say)
         Choice(say.t.language, say.locale.uppercase(), LOCALES.map { it.name to { store.speak(it) } })
     }
     if (notes?.isEmpty() == true) Column(Modifier.weight(1f).padding(16.dp, 32.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
@@ -314,6 +316,34 @@ private fun progress(w: Work, say: Say) = if (w.queued) say.t.queued else w.perc
 }
 
 // Small things
+
+@Composable private fun FolderKey(copies: Copies, say: Say) {
+    val c = LocalPalette.current
+    val s = say.copies
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.size(48.dp).clickable(role = Role.Button) { open = true }.semantics { contentDescription = s.title }, Alignment.Center) { Picture(Icon.Folder) }
+    if (open) Dialog(onDismissRequest = { open = false }) {
+        val folder by copies.folder.collectAsState()
+        val state by copies.state.collectAsState()
+        val choose = copies.chooser()
+        CompositionLocalProvider(LocalInk provides c.ink) {
+            Column(Modifier.widthIn(max = 480.dp).background(c.paper).border(2.dp, c.ink).padding(16.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                Say(s.title, Modifier.semantics { heading() }, pixels())
+                folder?.let { path ->
+                    SelectionContainer { Say(path, style = style(bold = true)) }
+                    Say(when (state) { Copies.State.Busy -> "${s.busy}…"; Copies.State.Failed -> s.failed; Copies.State.Done -> s.done }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style(color = if (state == Copies.State.Failed) c.red else c.ink))
+                }
+                Say(s.about)
+                Say(s.synced)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Key(if (folder == null) s.choose else s.change, choose, main = true, fill = c.ink, ink = c.paper, icon = Icon.Folder)
+                    if (folder != null) Key(s.stop, { copies.use(null) })
+                    Key(say.t.close, { open = false })
+                }
+            }
+        }
+    }
+}
 
 /** A key that opens a list. */
 @Composable private fun Choice(label: String, value: String, options: List<Pair<String, () -> Unit>>, fill: Color = Color.Transparent) {

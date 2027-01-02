@@ -47,6 +47,8 @@ compose.desktop.application {
     }
 }
 tasks.withType<Test>().configureEach {
+    // Without it, Java cannot write names with accents where the system has no language, as in a container
+    environment("LC_ALL", "C.UTF-8")
     systemProperty("speech", rootDir.resolve("../e2e/speech.wav").path)
     systemProperty("shots", layout.buildDirectory.dir("shots").get().asFile.path)
 }

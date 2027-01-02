@@ -3,6 +3,7 @@ package com.webreactiva.kunkakunka.app
 
 import androidx.compose.runtime.Composable
 import com.webreactiva.kunkakunka.Engine
+import kotlinx.coroutines.flow.StateFlow
 
 interface Device {
     /** Where the notes are. */
@@ -46,6 +47,17 @@ interface Player : AutoCloseable {
     var position: Double
     fun play()
     fun pause()
+}
+
+/** A copy of each note in a folder of the person, as files that any program opens. Only on computers. */
+interface Copies {
+    /** Null if they have not chosen one. */
+    val folder: StateFlow<String?>
+    val state: StateFlow<State>
+    fun use(folder: String?)
+    /** Choosing it. */
+    @Composable fun chooser(): () -> Unit
+    enum class State { Done, Busy, Failed }
 }
 
 /** Something that has to be said to the person, in their language. */
