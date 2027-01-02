@@ -71,8 +71,7 @@ class StoreTest {
         assertEquals(store.notes.value, Store(Desktop(dir.path), scope).ready().notes.value)
         assertEquals(listOf("json", "wav"), files)
         store.delete(note.id)
-        wait { files.isEmpty() }
-        assertEquals(emptyList(), store.notes.value)
+        wait { files.isEmpty() && store.notes.value!!.isEmpty() }
     }
 
     @Test fun `what was being recorded when it was closed comes back`() {
@@ -104,6 +103,31 @@ class StoreTest {
         assertEquals(11.0, store.written().single().data.duration, 0.1)
     }
 
+    @Test fun `closing it keeps the recording and the last title`() {
+        val device = Fake(dir.path)
+        val store = Store(device, scope).ready()
+        store.record(); wait { device.heard }; store.finish()
+        val id = store.written().single().id
+        device.heard = false
+        store.record(); wait { device.heard }
+        store.rename(id, "the last title")
+        waiting { store.close() }
+        scope.cancel()
+        val again = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val notes = Store(Desktop(dir.path), again).ready().notes.value!!
+        again.cancel()
+        assertEquals(listOf("", "the last title"), notes.map { it.data.title })
+        assertEquals(11.0, notes[0].data.duration, 0.1)
+    }
+
+    @Test fun `a note with an empty file is made again from its audio`() {
+        WavWriter(dir.resolve("1767312000000-00000001.wav").path).use { it.write(speech) }
+        dir.resolve("1767312000000-00000001.json").writeText("")
+        val store = Store(Desktop(dir.path), scope)
+        waiting { store.message.first { it != null } }
+        assertEquals(11.0, store.notes.value!!.single().data.duration, 0.1)
+    }
+
     @Test fun `opens files, one behind the other, and says which cannot be`() {
         val store = Store(Desktop(dir.path), scope).ready()
         store.open(List(2) { Source("charla.final.wav", SPEECH) })
@@ -125,6 +149,54 @@ class StoreTest {
         assertEquals("otra", store.notes.value!!.single().data.title)
         Thread.sleep(200)
         assertEquals(3, files.size)
+    }
+
+    private fun old(n: Int, words: Int = 3) = repeat(n) { i ->
+        val p = List(words) { com.webreactiva.kunkakunka.Word("word", it.toDouble(), it + 0.5) }
+        dir.resolve("17000000000${10 + i}-0000000a.json").writeText(Json.encodeToString(NoteData("old $i", 1700000000010L + i, 1, words.toDouble(), "en", emptyList(), listOf(p))))
+    }
+
+    @Test fun `a recording that cannot be recovered does not hide the notes`() {
+        old(3)
+        dir.resolve("1767312000000-00000009.wav").mkdir()
+        val store = Store(Desktop(dir.path), scope).ready()
+        waiting { store.message.first { it != null } }
+        assertEquals(3, store.notes.value!!.size)
+    }
+
+    @Test fun `a file that arrives while the notes are being read is not lost`() {
+        old(40, 8000)
+        repeat(4) { i ->
+            val store = Store(Desktop(dir.path), scope)
+            store.open(listOf(Source("shared $i.wav", SPEECH)))
+            waiting { store.notes.first { all -> all.orEmpty().any { it.data.title == "shared $i" && it.data.paragraphs != null } } }
+            assertEquals(41 + i, store.notes.value!!.size)
+        }
+    }
+
+    @Test fun `an engine that does not load is said`() {
+        val store = Store(object : Device by Desktop(dir.path) { override fun engine() = throw UnsatisfiedLinkError("no engine") }, scope).ready()
+        store.open(listOf(Source("a.wav", SPEECH)))
+        waiting { store.message.first { it != null } }
+        waiting { store.work.first { it.isEmpty() } }
+    }
+
+    @Test fun `the audio of others is not touched`() {
+        val mine = dir.resolve("song.wav").apply { writeBytes(File(SPEECH).readBytes().copyOf(9000)) }
+        val before = mine.readBytes()
+        assertEquals(emptyList(), Store(Desktop(dir.path), scope).ready().notes.value)
+        Thread.sleep(300)
+        assertTrue(before.contentEquals(mine.readBytes()))
+    }
+
+    @Test fun `what cannot be written is said`() {
+        val store = Store(Desktop(dir.path), scope).ready()
+        store.open(listOf(Source("a.wav", SPEECH)))
+        val id = store.written().single().id
+        // A folder where the new file goes: it fails for any user
+        dir.resolve("$id.json.new").mkdir(); dir.resolve("$id.json.new/x").mkdir()
+        store.rename(id, "another")
+        waiting { store.message.first { it != null } }
     }
 
     @Test fun `remembers the language`() {

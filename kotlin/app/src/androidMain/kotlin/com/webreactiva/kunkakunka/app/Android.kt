@@ -3,7 +3,6 @@ package com.webreactiva.kunkakunka.app
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.RECORD_AUDIO
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -42,11 +41,9 @@ class Android(private val context: Context) : Device {
     override fun record(to: String, hear: Hear): Recorder {
         if (ContextCompat.checkSelfPermission(context, RECORD_AUDIO) != PERMISSION_GRANTED) throw Trouble(Say::micDenied)
         // With it, the system lets the recording go on with the screen locked, or from another app
-        val service = Intent(context, RecordingService::class.java)
-        ContextCompat.startForegroundService(context, service)
-        fun end() { context.stopService(service) }
+        val end = try { RecordingService.start(context) } catch (e: IllegalStateException) { throw Trouble({ it.t.micMissing }, e) }
         val mic = try { Microphone() } catch (e: Exception) { end(); throw Trouble(if (e is SecurityException) Say::micDenied else { { it.t.micMissing } }, e) }
-        return WavRecorder(mic, to, hear, ::end)
+        return WavRecorder(mic, to, hear, end)
     }
 
     @Composable override fun files(onChosen: (List<Source>) -> Unit): () -> Unit {

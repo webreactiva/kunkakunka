@@ -57,14 +57,19 @@ async function* decode(path: string) {
     p.on("close", ok);
   });
   end.catch(() => {});
-  let rest: Buffer = Buffer.alloc(0);
+  let piece = new Uint8Array(RATE * 4), at = 0;
   try {
-    for await (const c of p.stdout) {
-      const b = rest.length ? Buffer.concat([rest, c]) : (c as Buffer), whole = b.length & ~3;
-      rest = b.subarray(whole);
-      // A copy: samples have to start at a multiple of 4
-      if (whole) yield new Float32Array(new Uint8Array(b.subarray(0, whole)).buffer);
+    // Always pieces of a second, as in Kotlin: in a pause, the engine starts the next sentence where the piece ends. With those of the pipe,
+    // the same file gave another text each time
+    for await (const c of p.stdout as AsyncIterable<Buffer>) {
+      for (let i = 0; i < c.length;) {
+        const n = Math.min(c.length - i, piece.length - at);
+        piece.set(c.subarray(i, i + n), at);
+        i += n; at += n;
+        if (at === piece.length) { yield new Float32Array(piece.buffer); piece = new Uint8Array(RATE * 4); at = 0; }
+      }
     }
+    if (at >= 4) yield new Float32Array(piece.slice(0, at & ~3).buffer);
     const code = await end;
     // Without a code, something killed it: what there is would be a cut text
     if (code === null) throw new Problem("engine", "ffmpeg was stopped before the end");

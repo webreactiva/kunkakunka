@@ -6,6 +6,8 @@ It records, opens audio and video files, transcribes them, and keeps the notes o
 
 **It does not have yet**, and the web does: the text while you speak, notes on several devices, correcting the text word by word, searching, exporting, the AI and the HTTP API. There is no version for iPhone.
 
+On Android, recording goes on with the screen locked, but transcribing and playing do not: the app keeps the screen on while it does them, and if you lock it or go to another app, the system can stop them. A transcription that is cut can be asked for again.
+
 ## What you need
 
 JDK 21, [Rust](https://rustup.rs) and, on a computer, [ffmpeg](https://ffmpeg.org) to open files that are not ours. For Android, also its SDK with the NDK, in `ANDROID_HOME`, and its targets in Rust:

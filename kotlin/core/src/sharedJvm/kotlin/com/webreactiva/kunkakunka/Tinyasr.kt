@@ -1,6 +1,9 @@
 // tinyasr behind the interface of Speech.kt. The other side is in Rust: kotlin/engine/src/lib.rs
 package com.webreactiva.kunkakunka
 
+import java.io.DataInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.GZIPInputStream
 import kotlinx.serialization.json.Json
 
@@ -17,7 +20,11 @@ internal object Native {
 class Tinyasr(read: (String) -> ByteArray) : Engine {
     private val langs = Contract.model.langs
     private var at = run {
-        fun file(name: String) = GZIPInputStream(read("$name.z").inputStream()).use { it.readBytes() }
+        // The end of a gzip says how much there is inside. Without it, the array grows by copying itself, and a phone with little memory has no room
+        fun file(name: String) = read("$name.z").let { z ->
+            val size = ByteBuffer.wrap(z, z.size - 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt()
+            ByteArray(size).also { all -> DataInputStream(GZIPInputStream(z.inputStream(), 1 shl 16)).use { it.readFully(all) } }
+        }
         Native.load(file("en-es-it-pt.tzf"), file("silero_vad.onnx"), file("tinypar.tpar"), file("tinylid.bin"), THREADS)
     }
     private fun here() = at.also { check(it != 0L) { "the engine is closed" } }

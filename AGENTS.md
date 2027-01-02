@@ -55,7 +55,7 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 - The splash is drawn three times: `src/ui/Splash.tsx`, `public/icon.svg` and `public/startup/` (`node scripts/icons.mjs`).
 - The app starts in English, whatever the browser says; people choose another language in the header or in settings. Text on screen goes in `src/i18n/en.ts`, `es.ts`, `it.ts` and `pt.ts`, never in a component. Emails: `src/server/mail.ts`.
 - Do not promise what was not measured. `scripts/bench.mjs` measures time and memory.
-- The MCP servers of `api/` and `kotlin/` answer the same. A tool, an argument or a message is changed in `contract/`, never in only one of them.
+- The MCP servers of `api/` and `kotlin/` have the same tools, arguments, formats and messages. A tool, an argument or a message is changed in `contract/`, never in only one of them.
 - No built-in list of corrections and no vocabulary hints to tinyasr: tested, they do not generalise.
 - tinyasr is pinned to a commit with hashes in `contract/asr-assets.json`. To update it, change both, and the commit in `kotlin/engine/Cargo.toml`, and measure again.
 - Changing the shape of a note: server `schema.ts`, `shared/api.ts`, and the IndexedDB version in `store.ts`. If it changes the text or the sound, also `Note.kt` and `contract/cases/note.json`.

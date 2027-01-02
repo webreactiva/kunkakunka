@@ -2,8 +2,15 @@
 package com.webreactiva.kunkakunka.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -31,11 +39,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -55,6 +68,7 @@ import com.webreactiva.kunkakunka.app.resources.departure_mono
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.round
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.Font
 
@@ -80,7 +94,7 @@ private val PIXEL = Contract.look.pixelFont
     @Composable fun atkinson(w: FontWeight) = Font(Res.font.atkinson_hyperlegible_next, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
     val fonts = Fonts(FontFamily(atkinson(FontWeight.Normal), atkinson(FontWeight.Bold)), FontFamily(Font(Res.font.departure_mono)))
     val p = remember(night) { Palette(night) }
-    CompositionLocalProvider(LocalPalette provides p, LocalFonts provides fonts, LocalInk provides p.ink, content = content)
+    CompositionLocalProvider(LocalPalette provides p, LocalFonts provides fonts, LocalInk provides p.ink, LocalIndication provides Ring, content = content)
 }
 
 @Composable fun style(size: TextUnit = 16.sp, bold: Boolean = false, color: Color = LocalInk.current) =
@@ -143,6 +157,35 @@ enum class Icon(d: String) {
     }
 }
 
+/** How what can be pressed answers, when it is not a key: with the same ring, but inside, where nothing cuts it. */
+private object Ring : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+        private val now = mutableStateSetOf<Interaction>()
+        override fun onAttach() {
+            coroutineScope.launch {
+                interactionSource.interactions.collect {
+                    when (it) {
+                        is PressInteraction.Release -> now -= it.press
+                        is PressInteraction.Cancel -> now -= it.press
+                        is FocusInteraction.Unfocus -> now -= it.focus
+                        is HoverInteraction.Exit -> now -= it.enter
+                        is PressInteraction.Press, is FocusInteraction.Focus, is HoverInteraction.Enter -> now += it
+                    }
+                }
+            }
+        }
+        override fun ContentDrawScope.draw() {
+            drawContent()
+            val ink = currentValueOf(LocalInk)
+            if (now.any { it !is FocusInteraction.Focus }) drawRect(ink.copy(alpha = 0.12f))
+            val line = 3.dp.toPx()
+            if (now.any { it is FocusInteraction.Focus } && currentValueOf(LocalInputModeManager).inputMode == InputMode.Keyboard) drawRect(ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), style = Stroke(line))
+        }
+    }
+    override fun equals(other: Any?) = other === this
+    override fun hashCode() = 1
+}
+
 // The wave: cells of 4, 3 of them lit
 
 /** Longer notes get longer waves: from 6 columns to 63, for 75 minutes. */
@@ -163,8 +206,11 @@ private fun DrawScope.column(x: Float, wide: Float, half: Int, rows: Int, cell: 
     }
 }
 /** What the microphone hears right now. The loudest of the last seconds fills it, so a low voice is seen as well as a loud one. */
-@Composable fun Meter(levels: List<Float>, modifier: Modifier, rows: Int = 24, color: Color = LocalInk.current) = Canvas(modifier) {
+@Composable fun Meter(levels: List<Float>, modifier: Modifier, color: Color = LocalInk.current) = Canvas(modifier) {
     val cell = CELL.toPx()
+    // The rows that fit, an even number of them
+    val rows = (size.height / cell + 0.01f).toInt() / 2 * 2
+    if (rows < 2) return@Canvas
     val step = 3 * cell
     val n = floor(size.width / step).toInt() + 1
     val top = max(-RANGE, levels.maxOrNull() ?: -RANGE)

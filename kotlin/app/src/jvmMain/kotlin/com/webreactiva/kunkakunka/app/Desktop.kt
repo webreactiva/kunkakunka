@@ -55,10 +55,15 @@ private fun microphone(): Mic {
         return object : Mic {
             override val rate = rate
             private var b = ByteArray(0)
+            private var idle = 0
             override fun read(to: ShortArray): Int {
                 if (b.size != to.size * 2) b = ByteArray(to.size * 2)
+                // Java does not say that a microphone has gone: it waits for ever, or gives nothing. So it is only read when there is something,
+                // and after 3 s without any sound, not even silence, it has gone. They are counted, because a clock would also count the sleep of a laptop
+                if (line.available() < b.size) { Thread.sleep(10); return if (++idle > 300) -1 else 0 }
+                idle = 0
                 val n = line.read(b, 0, b.size)
-                if (n <= 0 && !line.isOpen) return -1
+                if (n <= 0) return -1
                 ByteBuffer.wrap(b, 0, n).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(to, 0, n / 2)
                 return n / 2
             }

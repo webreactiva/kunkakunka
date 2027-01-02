@@ -14,7 +14,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** One audio at a time. The engine takes less than a second to start, so its memory is given back after each one. */
+/** One audio at a time. The engine takes less than a second to start, so it is opened for each one. Java keeps part of its memory: build.gradle.kts has the limits. */
 class Queue {
     private val turn = Mutex()
 

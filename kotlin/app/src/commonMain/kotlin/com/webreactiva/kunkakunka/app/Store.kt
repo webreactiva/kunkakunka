@@ -20,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,7 +68,7 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
 
     init {
         scope.launch(Dispatchers.IO) {
-            try { read() } catch (e: Exception) { e.printStackTrace(); _notes.value = emptyList(); message.value = Say::openingFailed }
+            try { read() } catch (e: Exception) { e.printStackTrace(); _notes.update { it ?: emptyList() }; message.value = Say::openingFailed }
         }
     }
 
@@ -82,24 +83,30 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
         }
         _notes.value = kept.sorted()
         // What the app was recording when it was closed, or when the battery ended
-        for (n in names.filter { it.endsWith(".wav") }) {
-            val id = n.removeSuffix(".wav")
-            if ("$id.json" in names) continue
-            device.repair(file(n).toString())
-            if (add(id, "")) message.value = { it.t.recovered }
+        for (id in names.filter { it.endsWith(".wav") }.map { it.removeSuffix(".wav") }) {
+            // Another audio in this folder is not ours to touch
+            if (!OURS.matches(id) || "$id.json" in names && (SystemFileSystem.metadataOrNull(file("$id.json"))?.size ?: 0) > 0) continue
+            // One that fails, as with no space left, waits for the next time, and does not hide the rest
+            try {
+                device.repair(wav(id).toString())
+                if (add(id, "")) message.value = { it.t.recovered }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
         }
     }
     private fun text(p: Path) = SystemFileSystem.source(p).buffered().use { it.readString() }
     private fun List<Note>.sorted() = sortedByDescending { it.data.createdAt }
 
-    /** It takes its place at once: a cut halfway leaves the one there was. */
-    private suspend fun write(name: String, text: String) = withContext(Dispatchers.IO) {
+    /** It takes its place at once: a cut halfway leaves the one there was. The text is made in its turn, so an old one never goes over a new one. */
+    private suspend fun write(name: String, make: () -> String?) = withContext(Dispatchers.IO) {
         files.withLock {
+            val text = make() ?: return@withLock
             SystemFileSystem.sink(file("$name.new")).buffered().use { it.writeString(text) }
             SystemFileSystem.atomicMove(file("$name.new"), file(name))
         }
     }
-    private suspend fun save(id: String) { _notes.value?.find { it.id == id }?.let { write("$id.json", Json.encodeToString(it.data)) } }
+    private suspend fun save(id: String) = write("$id.json") { _notes.value?.find { it.id == id }?.let { Json.encodeToString(it.data) } }
+    /** What goes wrong with the files is said. */
+    private fun withFiles(f: suspend () -> Unit) = scope.launch(Dispatchers.IO) { try { f() } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e, Say::openingFailed) } }
     private fun now() = Clock.System.now().toEpochMilliseconds()
     private fun newId() = "${now()}-${Random.nextInt().toUInt().toString(16).padStart(8, '0')}"
 
@@ -110,7 +117,7 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
         if (seconds < 0.5) { SystemFileSystem.delete(wav(id), false); return false }
         val at = id.substringBefore('-').toLongOrNull() ?: now()
         val note = Note(id, NoteData(title, at, at, kotlin.math.round(seconds * 1000) / 1000, null, meter.result(), null))
-        write("$id.json", Json.encodeToString(note.data))
+        write("$id.json") { Json.encodeToString(note.data) }
         _notes.update { (it.orEmpty() + note).sorted() }
         return true
     }
@@ -141,7 +148,8 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
     private var recordingId = ""
 
     fun record() {
-        if (_recording.value != null) return
+        // Until the notes are read, this would look like a recording that was cut
+        if (_recording.value != null || _notes.value == null) return
         recordingId = newId()
         _recording.value = Recording()
         try {
@@ -172,11 +180,18 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
         val r = recorder ?: return
         val id = recordingId
         recorder = null
-        scope.launch(Dispatchers.IO) {
+        withFiles {
             r.stop()
             _recording.value = null
-            try { then(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed(e) }
+            then(id)
         }
+    }
+    /** Before the app ends: what was being recorded is a note, and the last title is written. */
+    suspend fun close() {
+        val r = recorder
+        recorder = null
+        try { if (r != null) { r.stop(); add(recordingId, "") } } catch (e: Exception) { failed(e) }
+        for ((id, job) in writing.toMap()) if (job.isActive) { job.cancel(); try { save(id) } catch (e: Exception) { failed(e) } }
     }
 
     // Files
@@ -189,14 +204,20 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
                 val id = newId()
                 val meanwhile = file("$id.opening")
                 try {
+                    // While they are being read, this would be taken for what was left halfway the last time
+                    _notes.first { it != null }
                     opener.withLock { SystemFileSystem.createDirectories(dir); device.open(s, meanwhile.toString()) }
                     SystemFileSystem.atomicMove(meanwhile, wav(id))
                     if (add(id, s.name.substringBeforeLast('.').take(500))) { if (sources.size == 1) chosen.value = id; transcribe(id) } else message.value = { it.t.errors.getValue("no-audio") }
-                } catch (e: CancellationException) { throw e } catch (e: Exception) { SystemFileSystem.delete(meanwhile, false); failed(e) } finally { _opening.update { it - 1 } }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    // First the reason: once it is deleted, there is space again
+                    failed(e)
+                    try { SystemFileSystem.delete(meanwhile, false) } catch (_: Exception) {}
+                } finally { _opening.update { it - 1 } }
             }
         }
     }
-    private fun failed(e: Exception) { e.printStackTrace(); message.value = (e as? Trouble)?.say ?: if (device.full()) Say::noRoom else { { it.t.errors.getValue("engine") } } }
+    private fun failed(e: Throwable, what: (Say) -> String = { it.t.errors.getValue("engine") }) { e.printStackTrace(); message.value = (e as? Trouble)?.say ?: if (device.full()) Say::noRoom else what }
 
     // Transcribing: one at a time
 
@@ -220,9 +241,7 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
                     }
                     save(id)
                 }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                e.printStackTrace()
-                message.value = { it.t.errors.getValue("engine") }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { failed(e) // also an engine that does not load, or no memory for it
             } finally { _work.update { it - id }; jobs.update { it - id } }
         }
         if (job.isActive) jobs.update { it + (id to job) }
@@ -235,22 +254,27 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
         change(id) { it.copy(title = title.take(500)) }
         // When they stop writing for a moment
         writing[id]?.cancel()
-        writing[id] = scope.launch { delay(400); save(id) }
+        writing[id] = withFiles { delay(400); save(id) }
     }
     fun delete(id: String) {
         writing.remove(id)?.cancel()
         if (chosen.value == id) chosen.value = null
         val job = jobs.value[id]
-        scope.launch(Dispatchers.IO) {
+        withFiles {
             job?.cancel(); job?.join()
-            _notes.update { all -> all?.filter { it.id != id } }
-            // The audio goes first: if this is cut halfway, an audio without its text would come back as a recovered recording
-            files.withLock { for (p in listOf(wav(id), file("$id.json"))) SystemFileSystem.delete(p, false) }
+            files.withLock {
+                // The audio goes first: if this is cut halfway, an audio without its text would come back as a recovered recording
+                for (p in listOf(wav(id), file("$id.json"))) for (i in 1..10) {
+                    // Windows does not delete what is still sounding: the player takes a moment to let it go
+                    try { SystemFileSystem.delete(p, false); break } catch (e: Exception) { if (i == 10) throw e; delay(100) }
+                }
+                _notes.update { all -> all?.filter { it.id != id } }
+            }
         }
     }
     fun player(id: String): Player = device.player(wav(id).toString())
 
-    fun speak(say: Say) { _say.value = say; scope.launch { write(SETTINGS, Json.encodeToString(Settings(say.locale))) } }
+    fun speak(say: Say) { _say.value = say; withFiles { write(SETTINGS) { Json.encodeToString(Settings(say.locale)) } } }
 
     @Serializable private data class Settings(val locale: String)
     companion object {
@@ -259,5 +283,7 @@ class Store(private val device: Device, private val scope: CoroutineScope) {
         /** Samples of each bar of the meter. */
         private const val LEVEL = RATE / 15
         const val BARS = 84
+        /** What `newId` gives. */
+        private val OURS = Regex("""\d+-[0-9a-f]{8}""")
     }
 }

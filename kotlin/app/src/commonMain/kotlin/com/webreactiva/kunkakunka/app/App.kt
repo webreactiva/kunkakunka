@@ -1,13 +1,17 @@
 // The screens: the list with its dock, and the note. On a phone, one at a time; where there is room, both.
 package com.webreactiva.kunkakunka.app
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,7 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -107,6 +117,8 @@ fun clock(s: Double): String {
                 }
             }
             Message(store, Modifier.align(Alignment.TopCenter))
+            // Phones stop what an app is doing a moment after the screen goes off
+            if (store.work.collectAsState().value.isNotEmpty() || store.opening.collectAsState().value > 0) Box(Modifier.keepScreenOn())
         }
     }
     if (night == null) Look(content = content) else Look(night, content)
@@ -179,19 +191,20 @@ private fun progress(w: Work, say: Say) = if (w.queued) say.t.queued else w.perc
     }
     var discarding by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalInk provides c.onRec) {
-        Column(Modifier.fillMaxWidth().background(c.rec).padding(16.dp, 12.dp, 16.dp, 16.dp), Arrangement.spacedBy(12.dp)) {
+        // On a phone held sideways, the wave gives its place to the keys
+        BoxWithConstraints(Modifier.background(c.rec)) { val short = maxHeight < 300.dp; Column(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 16.dp), Arrangement.spacedBy(12.dp)) {
             val deaf = !r.paused && r.levels.size >= 30 && r.levels.takeLast(30).all { it < SILENCE }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Say(if (r.paused) say.t.paused else if (deaf) say.t.noSound else say.t.recording, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style(bold = true))
-                Say(clock(r.seconds), style = pixels(4))
+                Say(clock(r.seconds), style = pixels(if (short) 2 else 4))
             }
-            Meter(r.levels, Modifier.fillMaxWidth().height(96.dp))
+            Meter(r.levels, Modifier.fillMaxWidth().weight(1f, fill = false).height(96.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Key(say.t.discard, { discarding = true }, Modifier.weight(1f), Icon.Trash, tall = true, fill = Color(0x59ffffff))
                 Key(if (r.paused) say.t.resume else say.t.pause, { store.pause(!r.paused) }, Modifier.weight(1f), if (r.paused) Icon.Play else Icon.Pause, tall = true, fill = Color(0x59ffffff))
                 Key(say.t.finish, store::finish, Modifier.weight(1f), Icon.Check, tall = true, main = true, fill = c.onRec, ink = Color.White)
             }
-        }
+        } }
     }
     if (discarding) Ask(say.t.discardAsk, say.t.discard, say, { discarding = false }) { store.discard() }
 }
@@ -212,7 +225,7 @@ private fun progress(w: Work, say: Say) = if (w.queued) say.t.queued else w.perc
     fun seek(s: Double) = try { player.position = s.coerceIn(0.0, n.duration); at = player.position } catch (e: Trouble) { store.message.value = e.say }
     fun play(on: Boolean) = try { if (on) player.play() else player.pause(); playing = on } catch (e: Trouble) { store.message.value = e.say }
 
-    LazyColumn(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    LazyColumn(Modifier.fillMaxSize().then(if (playing) Modifier.keepScreenOn() else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
         val column = Modifier.widthIn(max = 704.dp).fillMaxWidth()
         item {
             Column(column.padding(16.dp, 16.dp, 16.dp, 16.dp)) {
@@ -268,12 +281,21 @@ private fun progress(w: Work, say: Say) = if (w.queued) say.t.queued else w.perc
 @Composable private fun Track(n: NoteData, at: Double, say: Say, onSeek: (Double) -> Unit) {
     val c = LocalPalette.current
     var width by remember { mutableStateOf(1) }
-    val drag = rememberDraggableState { moved -> onSeek(at + moved / width.toDouble() * n.duration) }
-    val played = if (n.duration > 0) at / n.duration else 0.0
+    // While it is being dragged it only moves on the screen: each jump of the sound takes its time
+    var dragged by remember { mutableStateOf<Double?>(null) }
+    val drag = rememberDraggableState { moved -> dragged = ((dragged ?: at) + moved / width.toDouble() * n.duration).coerceIn(0.0, n.duration) }
+    val played = if (n.duration > 0) (dragged ?: at) / n.duration else 0.0
+    val act = remember { MutableInteractionSource() }
     Box(Modifier.fillMaxWidth().height(56.dp).onSizeChanged { width = it.width }
         .semantics { contentDescription = say.t.position; progressBarRangeInfo = ProgressBarRangeInfo(played.toFloat().coerceIn(0f, 1f), 0f..1f); setProgress { onSeek(it * n.duration); true } }
         .pointerInput(n.duration) { detectTapGestures { onSeek(it.x / width.toDouble() * n.duration) } }
-        .draggable(drag, Orientation.Horizontal)) {
+        .draggable(drag, Orientation.Horizontal, onDragStopped = { dragged?.let(onSeek); dragged = null })
+        .onKeyEvent { k ->
+            val step = when (k.key) { Key.DirectionLeft -> -5; Key.DirectionRight -> 5; else -> 0 }
+            if (step != 0 && k.type == KeyEventType.KeyDown) onSeek(at + step)
+            step != 0
+        }
+        .indication(act, LocalIndication.current).focusable(interactionSource = act)) {
         Wave(n.peaks, Modifier.fillMaxSize(), 14, played = played, on = c.px, off = c.pxOff)
         BoxWithConstraints(Modifier.fillMaxSize()) { Box(Modifier.offset(x = (maxWidth - 4.dp) * played.toFloat().coerceIn(0f, 1f)).size(4.dp, 56.dp).background(c.px)) }
     }

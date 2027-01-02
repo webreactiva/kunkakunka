@@ -22,6 +22,7 @@ import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 
 /** Where each system keeps the data of its apps. KUNKAKUNKA_DIR puts it somewhere else. */
 private fun folder(): File {
@@ -43,7 +44,7 @@ fun main() {
     val store = Store(device, CoroutineScope(SupervisorJob() + Dispatchers.Main))
     application {
         val state = rememberWindowState(size = DpSize(1080.dp, 760.dp))
-        Window(onCloseRequest = ::exitApplication, state, title = "kunkakunka", icon = icon) {
+        Window(onCloseRequest = { runBlocking { store.close() }; exitApplication() }, state, title = "kunkakunka", icon = icon) {
             window.minimumSize = Dimension(360, 560)
             App(store, device, { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) })
         }

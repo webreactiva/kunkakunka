@@ -36,7 +36,7 @@ A container with 4 cores and no GPU, headless Chromium, tinyasr `39021c5`.
 | The first 5 minutes: 4 threads with `beam` 4 / `beam` 1 / one thread with `beam` 4 | 15.7 / 15.1 / 32.1 s |
 | Opening a note of 10,564 words | 0.3 s |
 | AI on 2,605 words (`~openai/gpt-luna-latest`) | 16 s, 41 valid changes. How much it improves the text was not measured |
-| 308 s of speech (an 11 s sample repeated), only the engine: WebAssembly in Node / native, 4 threads | 16.9 / 5.8 s, the same text |
+| 308 s of speech (an 11 s sample repeated), only the engine: WebAssembly in Node / native, 4 threads | 16.9 / 5.8 s, the same text. With echo or noise, some words change |
 | The same, one thread | 39.6 / 8.4 s |
 
 The reference of the 74 minutes is another automatic transcript.
@@ -47,7 +47,7 @@ The reference of the 74 minutes is another automatic transcript.
 - Firefox, sharing from Android and opening files from a computer with the installed app.
 - Going through the whole app with a screen reader.
 - Many users on one server.
-- **The app in Kotlin on a real device.** It has been built for Android and not run there. On a computer, its tests and the packaged app ran on Linux, with a made-up microphone and no speakers. Nobody has tried macOS or Windows.
+- **The app in Kotlin on a real device.** It has been built for Android and not run there: its service for recording, the files that other apps share, and how much memory it needs are only checked against the documentation and the code of Android. On a computer, its tests and the packaged app ran on Linux, with a made-up microphone and no speakers. Nobody has tried macOS or Windows.
 
 **Audio in Safari.** On an iPhone the transcription was right and the player was silent. Two causes are likely, and there may be more:
 

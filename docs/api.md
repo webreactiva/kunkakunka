@@ -92,7 +92,7 @@ Use `node`, not `pnpm`, which writes lines of its own where the protocol goes.
 
 ### Without Node
 
-There is another one in Kotlin, which answers exactly the same: both read their tools from [`contract/`](../contract/README.md). It needs Java 21, and [Rust](https://rustup.rs) to build it. ffmpeg, as well.
+There is another one in Kotlin, with the same tool, arguments, formats and messages: both read them from [`contract/`](../contract/README.md). The transcript can change in a few words if the audio is difficult, because each one makes the sums of the model in its own way. It needs Java 21, and [Rust](https://rustup.rs) to build it. ffmpeg, as well.
 
 ```bash
 cd kotlin && ./gradlew :mcp:installDist

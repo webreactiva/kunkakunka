@@ -2,6 +2,10 @@
 package com.webreactiva.kunkakunka.app
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.use
 import com.webreactiva.kunkakunka.NoteData
 import com.webreactiva.kunkakunka.Word
@@ -16,10 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 
+@OptIn(InternalComposeUiApi::class)
 class ScreensTest {
     private val out = File(System.getProperty("shots")).apply { mkdirs() }
-    private fun shot(name: String, store: Store, device: Device, w: Int, h: Int, night: Boolean) = ImageComposeScene(w * 2, h * 2, androidx.compose.ui.unit.Density(2f)) { App(store, device, {}, night) }.use { scene ->
+    private fun shot(name: String, store: Store, device: Device, w: Int, h: Int, night: Boolean, tabs: Int = 0) = ImageComposeScene(w * 2, h * 2, androidx.compose.ui.unit.Density(2f)) { App(store, device, {}, night) }.use { scene ->
         var img = scene.render()
+        repeat(tabs) { Thread.sleep(30); scene.render(); for (type in listOf(KeyEventType.KeyDown, KeyEventType.KeyUp)) scene.sendKeyEvent(KeyEvent(Key.Tab, type)) }
         // Fonts come a moment later
         for (i in 1..20) { Thread.sleep(30); img = scene.render(i * 33_000_000L) }
         val bytes = img.encodeToData()!!.bytes
@@ -42,8 +48,10 @@ class ScreensTest {
         while (store.notes.value == null) Thread.sleep(10)
         shot("empty", Store(Fake(empty.path), scope).also { while (it.notes.value == null) Thread.sleep(10); it.speak(LOCALES[1]) }, device, 390, 780, false)
         shot("list", store, device, 390, 780, false)
+        shot("keyboard-night", store, device, 390, 780, true, tabs = 2)
         store.record(); while (!device.heard) Thread.sleep(10); store.pause(true)
         shot("recording", store, device, 390, 780, false)
+        shot("recording-sideways", store, device, 740, 312, true)
         store.discard(); while (store.recording.value != null) Thread.sleep(10)
         store.chosen.value = store.notes.value!!.last().id
         shot("note", store, device, 390, 780, false)
