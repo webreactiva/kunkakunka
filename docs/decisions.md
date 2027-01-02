@@ -21,6 +21,9 @@ What was decided, what was measured and what is still open.
 - **A link that nobody asked for in this browser asks who you are** before giving the notes of the browser to that account. Someone could send you theirs.
 - **The AI has a limit of tokens a day for each person** (`AI_DAILY_TOKENS`). They are counted before sending, and corrected with what the service says it spent. The answer of the last request can go a little over.
 - **If the server goes back to an older copy**, the devices notice because their version is ahead, and send again what they have. If others have already made enough changes, they cannot notice.
+- **The app in Kotlin is beside the web, not in its place.** The web works anywhere without installing anything. Outside the browser the same engine is faster, and Android lets it record with the screen locked. There is no webview: it would be the web again, with its speed.
+- **What both have in common is data, not code** (`contract/`). Compiling Kotlin for the web would have changed an app that works. Two MCP servers that read the same file cannot have different tools, and a test asks both the same things.
+- **The app in Kotlin has no accounts yet**, and on Android it cannot use the network. Syncing will need to decide again about that permission.
 - **No analytics.**
 
 ## Measured
@@ -33,6 +36,8 @@ A container with 4 cores and no GPU, headless Chromium, tinyasr `39021c5`.
 | The first 5 minutes: 4 threads with `beam` 4 / `beam` 1 / one thread with `beam` 4 | 15.7 / 15.1 / 32.1 s |
 | Opening a note of 10,564 words | 0.3 s |
 | AI on 2,605 words (`~openai/gpt-luna-latest`) | 16 s, 41 valid changes. How much it improves the text was not measured |
+| 308 s of speech (an 11 s sample repeated), only the engine: WebAssembly in Node / native, 4 threads | 16.9 / 5.8 s, the same text. With echo or noise, some words change |
+| The same, one thread | 39.6 / 8.4 s |
 
 The reference of the 74 minutes is another automatic transcript.
 
@@ -42,6 +47,7 @@ The reference of the 74 minutes is another automatic transcript.
 - Firefox, sharing from Android and opening files from a computer with the installed app.
 - Going through the whole app with a screen reader.
 - Many users on one server.
+- **The app in Kotlin on a real device.** It has been built for Android and not run there: its service for recording, the files that other apps share, and how much memory it needs are only checked against the documentation and the code of Android. On a computer, its tests and the packaged app ran on Linux, with a made-up microphone and no speakers. Nobody has tried macOS or Windows.
 
 **Audio in Safari.** On an iPhone the transcription was right and the player was silent. Two causes are likely, and there may be more:
 

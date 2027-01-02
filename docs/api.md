@@ -90,6 +90,18 @@ Your client starts it. Most of them take a configuration like this one, with the
 
 Use `node`, not `pnpm`, which writes lines of its own where the protocol goes.
 
+### Without Node
+
+There is another one in Kotlin, with the same tool, arguments, formats and messages: both read them from [`contract/`](../contract/README.md). The transcript can change in a few words if the audio is difficult, because each one makes the sums of the model in its own way. It needs Java 21, and [Rust](https://rustup.rs) to build it. ffmpeg, as well.
+
+```bash
+cd kotlin && ./gradlew :mcp:installDist
+```
+
+In the configuration, the `command` is `/path/to/kunkakunka/kotlin/mcp/build/install/kunkakunka-mcp/bin/kunkakunka-mcp`, without `args`.
+
+### What it sees
+
 The audio stays on your computer, but **the text goes to your assistant**, and to its provider if the model is not local. The tool can read any audio or video your user can read: that is for your client to ask about.
 
 If a long recording fails because of the time, raise the limit for tools in your client. The one in the official SDK for TypeScript gives up after a minute unless told otherwise (`timeout`, `resetTimeoutOnProgress`). The server reports its progress to the clients that ask for it.

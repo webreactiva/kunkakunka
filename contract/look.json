@@ -1,0 +1,19 @@
+{
+  "about": "The screen of a recorder: black pixels on yellow by day, yellow on black at night. Each colour is [day, night]. Red is only for recording. Everything sits on cells of 4, and the pixel font on multiples of 11.",
+  "cell": 4,
+  "pixelFont": 11,
+  "colours": {
+    "paper": ["#ffffff", "#1a1915"],
+    "ink": ["#17160f", "#f1eedf"],
+    "soft": ["#5d5a4c", "#b0ac98"],
+    "fill": ["#e9e9e9", "#2b2922"],
+    "lcd": ["#ffd21f", "#0c0b08"],
+    "px": ["#17160f", "#ffd21f"],
+    "pxSoft": ["#4d4410", "#c9a93a"],
+    "pxOff": ["#967700", "#7a6a22"],
+    "lcdKey": ["#ffe47a", "#26220f"],
+    "rec": ["#ff6747", "#ff6747"],
+    "red": ["#b3200f", "#ff8a78"],
+    "mark": ["#ffe680", "#6b5700"]
+  }
+}

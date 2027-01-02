@@ -1,0 +1,22 @@
+{
+  "about": "What is asked to an MCP server, and what it has to answer. {speech} is e2e/speech.wav, {empty} a folder with notes.txt, which is not audio, silence.wav, its copy «reunión ñ 日本.wav», and pauses.wav, the speech with long silences. The home folder is {empty}. `has`: pieces that have to be in the answer.",
+  "cases": [
+    { "name": "without a path", "arguments": {}, "isError": true, "text": "`path` is missing, or is not text." },
+    { "name": "a path that is not text", "arguments": { "path": 7 }, "isError": true, "text": "`path` is missing, or is not text." },
+    { "name": "a language that is not there", "arguments": { "path": "{speech}", "language": "xx" }, "isError": true, "text": "`language` can be en, es, it, pt." },
+    { "name": "a format that is not there", "arguments": { "path": "{speech}", "format": "constructor" }, "isError": true, "text": "`format` can be text, timed, srt." },
+    { "name": "a path that is not absolute", "arguments": { "path": "e2e/speech.wav" }, "isError": true, "text": "The path has to be absolute." },
+    { "name": "the path of another computer", "arguments": { "path": "//server/share/a.mp3" }, "isError": true, "text": "Network paths are not allowed: copy the file to this computer." },
+    { "name": "the path of another computer, as Windows writes it", "arguments": { "path": "\\\\server\\a.mp3" }, "isError": true, "text": "The path has to be absolute." },
+    { "name": "a folder", "arguments": { "path": "{empty}" }, "isError": true, "text": "{empty} is a folder: give the path of one file." },
+    { "name": "a file that is not there", "arguments": { "path": "{empty}/gone.mp3" }, "isError": true, "text": "There is no file at {empty}/gone.mp3" },
+    { "name": "a file that is not audio", "arguments": { "path": "{empty}/notes.txt" }, "isError": true, "has": ["The file could not be transcribed: ", "Invalid data found"] },
+    { "name": "nobody speaks", "arguments": { "path": "{empty}/silence.wav" }, "isError": false, "text": "(No speech was found in this file.)" },
+    { "name": "a name with accents", "arguments": { "path": "{empty}/reunión ñ 日本.wav" }, "isError": false, "text": "(No speech was found in this file.)" },
+    { "name": "a path from the home folder", "arguments": { "path": "~/silence.wav" }, "isError": false, "text": "(No speech was found in this file.)" },
+    { "name": "text, and the language is detected", "arguments": { "path": "{speech}" }, "isError": false, "has": ["sk not what your country can do for you"] },
+    { "name": "with long pauses", "arguments": { "path": "{empty}/pauses.wav", "language": "en" }, "isError": false, "has": ["what you can do for your country"] },
+    { "name": "with times", "arguments": { "path": "{speech}", "format": "timed", "language": "en" }, "isError": false, "has": ["[00:00:0", "] ", "sk not what your country can do for you"] },
+    { "name": "subtitles", "arguments": { "path": "{speech}", "format": "srt", "language": "en" }, "isError": false, "has": ["1\n00:00:0", " --> "] }
+  ]
+}

@@ -21,3 +21,22 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Includes the promise of the product: offline, it transcribes and asks the network for nothing
       - run: pnpm e2e
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "ndk;30.0.16248370" > /dev/null
+      - run: ./gradlew :core:jvmTest :app:jvmTest :mcp:installDist :android:assembleDebug
+        working-directory: kotlin
+      # Both MCP servers, asked the same
+      - run: pnpm install --frozen-lockfile && pnpm assets
+      - run: pnpm exec vitest run tests/contract.test.ts
+        env: { KOTLIN: 1 }

@@ -2,6 +2,7 @@
 // simpler, but it did not give the memory back.
 import { fork, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
+import { SAYS } from "../shared/contract.ts";
 import type { Paragraph } from "../shared/transcript.ts";
 import { modelOf } from "../src/engine/models.ts";
 import type { Failure, Job, News } from "./worker.ts";
@@ -19,7 +20,7 @@ export class TranscribeError extends Error {
 export function missing(): string | null {
   const m = modelOf(null), dir = new URL(`../public/asr/${m.manifest.version}/`, import.meta.url);
   if (!m.needs(1).every((n) => existsSync(new URL(n, dir)))) return "The speech model is not here. Run `pnpm assets` in the folder of kunkakunka.";
-  if (spawnSync("ffmpeg", ["-version"]).error) return "ffmpeg is not installed, or not in the PATH. It is what reads the audio files.";
+  if (spawnSync("ffmpeg", ["-version"]).error) return SAYS.noFfmpeg;
   return null;
 }
 

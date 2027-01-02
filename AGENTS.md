@@ -23,7 +23,9 @@ Ask who will use it, and set `MODE` with what they say. Do not choose for them i
 - `src/server/` and `src/routes/api/`: the server. Changing `schema.ts` needs `pnpm db:generate`; migrations run at start.
 - `src/ui/`, `src/routes/`: the screens. `src/styles.css`: the look, one file. `src/i18n/`: every text, in English, Spanish, Italian and Portuguese (as in Brazil).
 - `api/`: the local API (`http.ts`) and the MCP server (`mcp.ts`), for other programs. They run in Node on the computer of whoever asks, apart from the web server, with the engine in a process of its own (`worker.ts`) and ffmpeg to decode. `src/engine/transcriber.ts` is shared with the app. How they are used: `docs/api.md`.
-- `shared/`: used on both sides. `transcript.ts` has words with times and how they survive an edit.
+- `contract/`: what the web and Kotlin have in common, once: the tools and messages of the MCP servers, the model, the colours, the shared texts, and examples that both have to pass. `contract/README.md`.
+- `kotlin/`: the app for computers and Android without a browser, and its MCP server. It is a project apart, with Gradle: `kotlin/README.md`. The web does not need it.
+- `shared/`: used on both sides of the web. `transcript.ts` has words with times and how they survive an edit.
 - `serve.mjs`, `serve.config.mjs`: production server, headers and CSP. `src/sw.ts`: service worker.
 
 ## TanStack
@@ -53,10 +55,11 @@ The screen of a recorder: black pixels on yellow by day, yellow on black at nigh
 - The splash is drawn three times: `src/ui/Splash.tsx`, `public/icon.svg` and `public/startup/` (`node scripts/icons.mjs`).
 - The app starts in English, whatever the browser says; people choose another language in the header or in settings. Text on screen goes in `src/i18n/en.ts`, `es.ts`, `it.ts` and `pt.ts`, never in a component. Emails: `src/server/mail.ts`.
 - Do not promise what was not measured. `scripts/bench.mjs` measures time and memory.
+- The MCP servers of `api/` and `kotlin/` have the same tools, arguments, formats and messages. A tool, an argument or a message is changed in `contract/`, never in only one of them.
 - No built-in list of corrections and no vocabulary hints to tinyasr: tested, they do not generalise.
-- tinyasr is pinned to a commit with hashes in `shared/asr-assets.json`. To update it, change both and measure again.
-- Changing the shape of a note: server `schema.ts`, `shared/api.ts`, and the IndexedDB version in `store.ts`.
+- tinyasr is pinned to a commit with hashes in `contract/asr-assets.json`. To update it, change both, and the commit in `kotlin/engine/Cargo.toml`, and measure again.
+- Changing the shape of a note: server `schema.ts`, `shared/api.ts`, and the IndexedDB version in `store.ts`. If it changes the text or the sound, also `Note.kt` and `contract/cases/note.json`.
 
 ## Check
 
-`pnpm build && pnpm check && pnpm test && pnpm e2e`. `tests/api.test.ts` needs ffmpeg. The e2e tests use the build, and start one server for each mode (`E2E_PORT` moves them). With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.
+`pnpm build && pnpm check && pnpm test && pnpm e2e`. `tests/api.test.ts` needs ffmpeg. The e2e tests use the build, and start one server for each mode (`E2E_PORT` moves them). For Kotlin, `cd kotlin && ./gradlew :core:jvmTest :app:jvmTest :mcp:installDist`, and then `tests/contract.test.ts` compares both MCP servers. With `TEST_DATABASE_URL=http://localhost:8080`, the server tests run against a libSQL server.

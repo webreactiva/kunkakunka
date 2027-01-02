@@ -1,5 +1,6 @@
 node_modules
 dist
+kotlin
 data
 .git
 .env

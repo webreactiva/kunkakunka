@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import notes from "../contract/cases/note.json" with { type: "json" };
 import { CHUNK, type NoteData } from "../shared/api.ts";
 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? `file:${mkdtempSync(join(tmpdir(), "kunka-"))}/t.db`;
@@ -35,6 +36,13 @@ describe("notes", () => {
     expect(all.notes[0]).toMatchObject({ ...data("uno"), rev: 1, audio: null });
     expect((await N.changesSince(A, 1)).notes).toHaveLength(1);
     expect((await N.changesSince(B, 0)).notes).toEqual([]);
+  });
+  it("takes the notes of every app, and gives them back as they came", async () => {
+    const U = "user-notes";
+    await (await database()).insert(user).values({ id: U, name: "", email: "notes@example.com", createdAt: new Date(), updatedAt: new Date() });
+    for (const [i, n] of notes.entries()) await N.putNote(U, id(i), { baseRev: 0, note: n as NoteData });
+    expect((await N.changesSince(U, 0)).notes.map(({ id: _, rev: __, ...n }) => n)).toEqual(notes.map((n) => ({ ...n, deleted: false, audio: null })));
+    await N.deleteEverything(U);
   });
   it("does not overwrite a version the device has not seen", async () => {
     await N.putNote(A, id(1), { baseRev: 1, note: data("uno, desde el móvil") });

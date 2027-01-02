@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { Worker as Thread } from "node:worker_threads";
+import { decodeArgs, SAYS } from "../shared/contract.ts";
 import type { Paragraph } from "../shared/transcript.ts";
 import { engineOf } from "../src/engine/engines.ts";
 import { modelOf } from "../src/engine/models.ts";
@@ -47,32 +48,32 @@ const engine = open(threads).catch((e) => {
 });
 engine.catch(() => {}); // told with the job
 
-// Sound in one file. Without playlists and the like, which can name other files and addresses
-const FORMATS = "aac,ac3,aiff,amr,asf,au,avi,caf,flac,flv,matroska,mov,mp3,mpeg,mpegts,ogg,w64,wav,webm";
-const SILENT = "there is no sound in it";
 async function* decode(path: string) {
-  const p = spawn("ffmpeg", ["-v", "error", "-nostdin", "-protocol_whitelist", "file", "-format_whitelist", FORMATS, "-i", `file:${path}`, "-map", "0:a:0",
-    // Silence where the file has none: the times are those of the video, also when its sound starts later
-    "-af", "aresample=async=1:first_pts=0", "-f", "f32le", "-ac", "1", "-ar", String(RATE), "pipe:1"], { stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn("ffmpeg", decodeArgs(path), { stdio: ["ignore", "pipe", "pipe"] });
   let said = "";
   p.stderr.setEncoding("utf8").on("data", (s: string) => { said = (said + s).slice(-500); });
   const end = new Promise<number | null>((ok, fail) => {
-    p.on("error", (e: NodeJS.ErrnoException) => fail(e.code === "ENOENT" ? new Problem("no-ffmpeg", "ffmpeg is not installed, or not in the PATH") : e));
+    p.on("error", (e: NodeJS.ErrnoException) => fail(e.code === "ENOENT" ? new Problem("no-ffmpeg", SAYS.noFfmpeg) : e));
     p.on("close", ok);
   });
   end.catch(() => {});
-  let rest: Buffer = Buffer.alloc(0);
+  let piece = new Uint8Array(RATE * 4), at = 0;
   try {
-    for await (const c of p.stdout) {
-      const b = rest.length ? Buffer.concat([rest, c]) : (c as Buffer), whole = b.length & ~3;
-      rest = b.subarray(whole);
-      // A copy: samples have to start at a multiple of 4
-      if (whole) yield new Float32Array(new Uint8Array(b.subarray(0, whole)).buffer);
+    // Always pieces of a second, as in Kotlin: in a pause, the engine starts the next sentence where the piece ends. With those of the pipe,
+    // the same file gave another text each time
+    for await (const c of p.stdout as AsyncIterable<Buffer>) {
+      for (let i = 0; i < c.length;) {
+        const n = Math.min(c.length - i, piece.length - at);
+        piece.set(c.subarray(i, i + n), at);
+        i += n; at += n;
+        if (at === piece.length) { yield new Float32Array(piece.buffer); piece = new Uint8Array(RATE * 4); at = 0; }
+      }
     }
+    if (at >= 4) yield new Float32Array(piece.slice(0, at & ~3).buffer);
     const code = await end;
     // Without a code, something killed it: what there is would be a cut text
     if (code === null) throw new Problem("engine", "ffmpeg was stopped before the end");
-    if (code) throw new Problem("bad-audio", said.includes("matches no streams") ? SILENT : said.trim().replaceAll(path, "the file") || "ffmpeg could not read it");
+    if (code) throw new Problem("bad-audio", said.includes("matches no streams") ? SAYS.noSound : said.trim().replaceAll(path, "the file") || SAYS.unreadable);
   } finally { p.kill(); }
 }
 
@@ -84,7 +85,7 @@ async function run({ path, lang }: Job) {
     samples += pcm.length;
     if (samples - told >= 10 * RATE) { told = samples; send({ type: "progress", seconds: samples / RATE }); }
   }
-  if (!samples) throw new Problem("bad-audio", SILENT);
+  if (!samples) throw new Problem("bad-audio", SAYS.noSound);
   const paragraphs = await t.finish();
   send({ type: "done", duration: samples / RATE, lang: heard, paragraphs });
 }
