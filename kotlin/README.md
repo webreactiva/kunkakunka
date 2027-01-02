@@ -4,6 +4,14 @@ The app for computers and Android, and an MCP server that needs no Node. Without
 
 It records, opens audio and video files, transcribes them, and keeps the notes on the device, to hear, copy, rename or delete. It has no accounts and uses no network.
 
+<p align="center">
+  <img src="../docs/images/desktop.png" alt="The app on a computer, by day: the list of notes on the left, and on the right a note with its player and its text" width="820">
+</p>
+
+<p align="center">
+  <img src="../docs/images/desktop-recording.png" alt="The same window at night, while recording: the clock, the wave and the keys to discard, pause and finish" width="820">
+</p>
+
 **It does not have yet**, and the web does: the text while you speak, notes on several devices, correcting the text word by word, searching, exporting, the AI and the HTTP API. There is no version for iPhone.
 
 On Android, recording goes on with the screen locked, but transcribing and playing do not: the app keeps the screen on while it does them, and if you lock it or go to another app, the system can stop them. A transcription that is cut can be asked for again.

@@ -18,7 +18,7 @@ Graba una nota, o abre un audio o un vídeo. El texto se saca dentro de tu naveg
 - Entiende español, inglés, italiano y portugués. La aplicación está en los mismos cuatro.
 - El motor de voz es [tinyasr](https://github.com/dkaraush/tinyasr), una descarga de 40 MB. [Se pueden conectar otros](docs/speech-engines.md) (en inglés).
 - Otros programas y agentes de código pueden usar la transcripción, en tu ordenador, con [una API y un servidor MCP](docs/api.md) (en inglés).
-- Hay una primera versión de [una app sin navegador](kotlin/README.md), para ordenador y Android, en Kotlin.
+- También hay [una app sin navegador](#sin-navegador), para ordenador y Android.
 - Si quieres, una IA busca palabras mal oídas en el texto de una nota. Está apagada hasta que la configuras, y revisas cada cambio.
 - Sin analítica, y la página solo habla con su propio servidor.
 
@@ -48,6 +48,26 @@ Los modos con cuentas necesitan HTTPS, `BASE_URL`, `BETTER_AUTH_SECRET` y tu cor
 
 En `local` no hay contraseña: quien pueda abrirlo puede leer tus notas. No lo pongas en una dirección pública.
 
+## Sin navegador
+
+Hay una primera versión de una app para ordenador y Android, en Kotlin. Graba, abre audios y vídeos y los transcribe, y las notas se quedan en el dispositivo: no tiene cuentas, y en Android ni siquiera tiene permiso para usar la red.
+
+<p align="center">
+  <img src="docs/images/desktop.png" alt="La aplicación en un ordenador, de día: a la izquierda la lista de notas, y a la derecha una nota con su reproductor y su texto" width="820">
+</p>
+
+<p align="center">
+  <img src="docs/images/desktop-recording.png" alt="La misma ventana de noche, mientras graba: el reloj, la onda y las teclas de descartar, pausar y terminar" width="820">
+</p>
+
+Con JDK 21, [Rust](https://rustup.rs) y [ffmpeg](https://ffmpeg.org), se abre así:
+
+```bash
+cd kotlin && ./gradlew :app:run
+```
+
+Todavía no hay instaladores para descargar. Hace menos que la web: no saca texto mientras hablas, ni deja corregirlo, ni busca, ni sincroniza. Solo se ha ejecutado en Linux: nadie la ha probado aún en un Mac, en Windows ni en un móvil. El resto, y cómo compilarla para Android, está en [`kotlin/README.md`](kotlin/README.md) (en inglés).
+
 ## Qué puedes esperar
 
 Sale un borrador. Medido en un servidor de 4 núcleos sin GPU, en Chromium sin ventana:
@@ -64,8 +84,9 @@ La referencia es otra transcripción automática: sirve para comparar, no como t
 
 ## Dónde están tus cosas
 
-- Las notas están en tu navegador y en el servidor que tú, u otra persona, haya instalado: el texto y una copia comprimida del audio. No van cifradas de extremo a extremo, así que quien gestiona el servidor puede leerlas.
+- En la web, las notas están en tu navegador y en el servidor que tú, u otra persona, haya instalado: el texto y una copia comprimida del audio. No van cifradas de extremo a extremo, así que quien gestiona el servidor puede leerlas.
 - En una demo sin cuenta, se quedan en el navegador. Para contar las transcripciones, el servidor guarda un código sacado de la IP, no la IP, hasta el día siguiente.
+- En la app sin navegador están solo en ese dispositivo, y nadie hace una copia por ti.
 - La corrección con IA envía el texto de una nota, nunca el audio, y solo cuando lo pides.
 
 ## Contribuir

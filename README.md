@@ -24,7 +24,7 @@ https://github.com/user-attachments/assets/36851e91-a663-49f9-a301-86307779d353
 - It understands English, Spanish, Italian and Portuguese. The app itself is in the same four.
 - The speech engine is [tinyasr](https://github.com/dkaraush/tinyasr), a 40 MB download. [Others can be plugged in](docs/speech-engines.md).
 - Other programs and coding agents can use the transcription, on your computer, through [an API and an MCP server](docs/api.md).
-- There is a first version of [an app without a browser](kotlin/README.md), for computers and Android, in Kotlin.
+- There is also [an app without a browser](#without-a-browser), for computers and Android.
 - If you want, an AI looks for misheard words in the text of a note. It is off until you set it up, and you review each change.
 - No analytics, and the page only talks to its own server.
 
@@ -52,6 +52,26 @@ It can also live on a server. One setting, `MODE`, says for whom:
 
 [`docs/install.md`](docs/install.md) explains each one, HTTPS, copies and updates. If you use a coding agent, ask it to install the project: [`AGENTS.md`](AGENTS.md) tells it how.
 
+## Without a browser
+
+There is a first version of an app for computers and Android, in Kotlin. It records, opens audio and video files and transcribes them, and the notes stay on the device: it has no accounts, and on Android it does not even have permission to use the network.
+
+<p align="center">
+  <img src="docs/images/desktop.png" alt="The app on a computer, by day: the list of notes on the left, and on the right a note with its player and its text" width="820">
+</p>
+
+<p align="center">
+  <img src="docs/images/desktop-recording.png" alt="The same window at night, while recording: the clock, the wave and the keys to discard, pause and finish" width="820">
+</p>
+
+With JDK 21, [Rust](https://rustup.rs) and [ffmpeg](https://ffmpeg.org), this opens it:
+
+```bash
+cd kotlin && ./gradlew :app:run
+```
+
+There are no installers to download yet. It does less than the web: no text while you speak, no editing, no search and no syncing. It has only been run on Linux: nobody has tried it yet on a Mac, on Windows or on a phone. [`kotlin/README.md`](kotlin/README.md) has the rest, and how to build it for Android.
+
 ## What to expect
 
 You get a draft. Measured on a 4-core server CPU without GPU, in headless Chromium:
@@ -68,8 +88,9 @@ The reference is another automatic transcript, so it is good for comparing, not 
 
 ## Where your things are
 
-- The notes are in your browser, and on the server you or someone else has installed: the text and a compressed copy of the audio. They are not end-to-end encrypted, so whoever runs the server can read them.
+- In the web app, the notes are in your browser, and on the server you or someone else has installed: the text and a compressed copy of the audio. They are not end-to-end encrypted, so whoever runs the server can read them.
 - In a demo without an account, they stay in the browser. To count the transcriptions, the server keeps a code made from the IP address, not the address, until the next day.
+- In the app without a browser, they are only on that device, and nobody makes a copy for you.
 - AI correction sends the text of one note, never the audio, and only when you ask.
 
 ## Contribute
